@@ -51,6 +51,7 @@ export const balancer: BlockBehavior = {
     const servers = ids.map(sid => w.nodes[sid] as ServerState)
     const now = ids.reduce((t, sid, i) => t + (serverOn(w, sid) ? servers[i].util : 0), 0)
     lb.work += (now - lb.work) * (STEP / 2)
+    ids.forEach((sid, i) => { if (i >= a.min && serverOn(w, sid)) w.spareSec += STEP })
     if (w.now < lb.nextScale) return
     lb.nextScale = w.now + 0.5
     const want = Math.min(servers.length, Math.max(a.min, Math.ceil(lb.work / a.target - 1e-9)))

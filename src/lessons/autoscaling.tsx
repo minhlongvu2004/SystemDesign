@@ -1,14 +1,24 @@
 import type { NodeSpec, Topology } from '../sim/types'
-import type { TrafficCase } from '../sim/runner'
+import type { CaseResult, TrafficCase } from '../sim/runner'
 import { designCost } from './designs'
 import { fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 250
+const BUDGET = 390
 const CAP = 1000
 const POOL = 6
 const BOOT_S = 2
-const TARGETS = { relaxed: { label: 'Add servers at 90% busy', target: 0.9 }, early: { label: 'Add servers at 60% busy', target: 0.6 } } as const
+/** the cloud bills an extra server by the minute; in the tests, every second stands for one minute of a real rush */
+const RATE = 0.08
+/** how many times a month each hidden case happens: the bill adds up server-minutes over a month */
+const MONTHLY = [30, 30, 4, 2]
+const TARGETS = {
+  t30: { label: 'Add servers at 30% busy', target: 0.3 },
+  t45: { label: 'Add servers at 45% busy', target: 0.45 },
+  t60: { label: 'Add servers at 60% busy', target: 0.6 },
+  t65: { label: 'Add servers at 65% busy', target: 0.65 },
+  t85: { label: 'Add servers at 85% busy', target: 0.85 },
+} as const
 type TargetId = keyof typeof TARGETS
 
 const parts: PartDef[] = [
@@ -40,14 +50,18 @@ function shop(always: number, target: number | null): Topology {
 const targetOf = (d: Design) => (d.auto ? TARGETS[d.target as TargetId].target : null)
 const topology = (d: Design) => shop(Number(d.always), targetOf(d))
 
+/** What the autoscaler's extra servers cost in a month: server-minutes in each case, times how often it happens, times the rate. */
+const usage = (d: Design, results: CaseResult[]) =>
+  d.auto ? Math.round(results.reduce((sum, r, i) => sum + r.spareSec * (MONTHLY[i] ?? 0) * RATE, 0)) : 0
+
 /** traffic that sits at `base`, then jumps to `peak` at `at` seconds */
 const jump = (base: number, peak: number, at: number) => (t: number) => (t < at ? Math.min(base, base * t) : peak)
 const climb = (base: number, peak: number, from: number, perSec: number) => (t: number) => Math.min(base * t, base + Math.max(0, t - from) * perSec, peak)
 const hidden: TrafficCase[] = [
   { name: 'Normal morning', desc: '1,500 req/s', need: 1500, at: t => Math.min(1500, 1500 * t), dur: 6, from: 1.5 },
   { name: 'Lunch rush', desc: '1,500 → 3,600 req/s, climbing over 18 seconds', need: 3600, at: climb(1500, 3600, 3, 120), dur: 23, from: 1.5 },
-  { name: 'Viral post', desc: '1,500 → 2,500 req/s in an instant', need: 2500, at: jump(1500, 2500, 10), dur: 17, from: 1.5 },
-  { name: 'Flash sale', desc: '1,500 → 4,500 req/s, climbing fast', need: 4500, at: climb(1500, 4500, 10, 250), dur: 25, from: 1.5 },
+  { name: 'Viral post', desc: '1,500 → 2,500 req/s in an instant', need: 2500, at: jump(1500, 2500, 14), dur: 21, from: 1.5 },
+  { name: 'Flash sale', desc: '1,500 → 4,500 req/s, climbing fast', need: 4500, at: climb(1500, 4500, 10, 200), dur: 27, from: 1.5 },
 ]
 
 export const autoscaling: Lesson = {
@@ -124,11 +138,22 @@ export const autoscaling: Lesson = {
       text: (
         <>
           With a <b>90%</b> rule, servers run nearly full before help is called. A sudden jump hits before the new servers are ready, and requests
-          fail. Adding servers at <b>60%</b> keeps <b>headroom</b>: spare room in the running servers to absorb a jump while more start.
+          fail. A lower rule keeps <b>headroom</b>: spare room in the running servers to absorb a jump while more start.
         </>
       ),
       topology: shop(2, 0.9),
       traffic: 2600,
+    },
+    {
+      title: 'Headroom isn’t free',
+      text: (
+        <>
+          Every extra server is billed by the minute while it’s on. A <b>30%</b> rule starts servers almost at once, so you’re paying for a crowd
+          of half-idle machines. The rule is a trade: <b>just enough</b> headroom for the biggest jump, and no more.
+        </>
+      ),
+      topology: shop(2, 0.3),
+      traffic: 1500,
     },
     {
       title: 'The minimum matters too',
@@ -147,7 +172,8 @@ export const autoscaling: Lesson = {
         <>
           An <b>autoscaler</b> adds servers when they get busy (and, in real life, removes them later when it’s quiet, so you pay for what you
           use; this simulation only shows the adding). New servers take
-          time to start, so keep <b>headroom</b>: add servers early and keep enough <b>always-on</b> servers for normal traffic.
+          time to start, so keep <b>headroom</b>: enough running servers to absorb the biggest jump while more start. Too little and requests
+          fail; too much and the bill grows. Work out <b>how many servers must already be running</b>, then pick the laziest rule that gets there.
         </>
       ),
       topology: shop(2, 0.6),
@@ -161,19 +187,20 @@ export const autoscaling: Lesson = {
         <b>The job.</b> Normal traffic is <b>1,500 req/s</b>, with rushes up to <b>4,500 req/s</b>, some climbing, some in an instant.
         Each server handles about <b>{fmt(CAP)}</b>.
         <br />
-        Keep failed requests under <b>2%</b>. The <b>${BUDGET}/month</b> covers always-on servers and the autoscaler; servers it adds are
-        billed by the minute.
+        Keep failed requests under <b>2%</b>. The <b>${BUDGET}/month</b> pays for the always-on servers, the autoscaler <b>and the usage
+        bill</b>: each server it adds costs <b>${RATE.toFixed(2)} a minute</b> while it’s on, and rushes come round every month. The bill
+        only shows once you submit, so many designs will pass. Not all of them are good ones.
       </>
     ),
     budget: BUDGET,
     parts,
-    start: { always: 2, auto: false, target: 'relaxed' },
+    start: { always: 2, auto: false, target: 't85' },
     topology,
     isEmpty: d => Number(d.always) === 0,
     describe: d => {
       const n = Number(d.always)
       const a = d.auto ? ` + autoscaler at ${TARGETS[d.target as TargetId].target * 100}%` : ''
-      return `${n} always-on${a} · $${designCost(parts, d)}/mo`
+      return `${n} always-on${a} · $${designCost(parts, d)}/mo + usage`
     },
     practice: { min: 100, max: 500, step: 100, start: 300, note: 'Your load-testing tool only goes up to 500 req/s.' },
     examples: steadyExamples([200, 300, 500]),
@@ -183,6 +210,8 @@ export const autoscaling: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 11,
+    bill: { extra: usage, label: 'usage bill for the servers it added' },
+    best: { always: 2, auto: true, target: 't65' },
     hint: (d, failedAt) => {
       const c = hidden[failedAt], n = Number(d.always), t = targetOf(d)
       if (t == null)
@@ -198,43 +227,44 @@ export const autoscaling: Lesson = {
             servers took {BOOT_S} seconds to start.
           </>
         )
+      const running = Math.max(n, Math.ceil(1500 / (CAP * t) - 1e-9))
       return (
         <>
-          The servers waited until they were <b>{t * 100}% busy</b> before calling for help, so there was little room left when the jump came.
-          New ones took {BOOT_S} seconds to start, and requests waited too long in the meantime.
+          At normal traffic your rule only called for <b>{running} running server{running === 1 ? '' : 's'}</b>: about <b>{fmt(running * CAP)} req/s</b>.
+          This case reached <b>{fmt(c.need)}</b>, and a new server needs {BOOT_S} seconds to start, so requests waited too long in the meantime.
         </>
       )
     },
   },
 
   math: {
-    intro: <>Before a jump, the running servers are all you have. Check how much room they leave.</>,
+    intro: <>Passing is easy; passing cheaply takes a calculation. Work out how many servers must already be running when the worst jump hits.</>,
     scenario: (
       <>
-        📈 Normal <b>1,500 req/s</b> · a sudden jump to <b>2,500</b> · a server handles <b>{fmt(CAP)}</b> · new servers take {BOOT_S} s to
-        start · the autoscaler aims to keep servers at <b>90%</b> or <b>60%</b> busy.
+        📈 Normal <b>1,500 req/s</b> · the sharpest jump is <b>instant, to 2,500</b> · a server handles <b>{fmt(CAP)}</b> · new servers take {BOOT_S} s to
+        start · the menu offers rules at <b>30, 45, 60, 65 and 85%</b> · a later rule means fewer servers on, so a smaller bill.
       </>
     ),
     rows: [
       {
-        id: 'run90', label: 'Servers running before the jump, 90% rule', formula: '1,500 ÷ (1,000 × 0.9), rounded up', unit: 'servers', answer: 2, accept: v => v === 2,
-        hint: () => '1,500 ÷ 900 ≈ 1.7, rounded up.',
+        id: 'busy', label: 'How busy are 2 servers at normal traffic?', formula: '1,500 ÷ (2 × 1,000)', unit: '%', answer: 75, accept: v => v === 75 || v === 0.75,
+        hint: () => 'Two servers handle 2,000 between them; the traffic is 1,500.', note: 'A rule above 75% never calls for a third server at normal traffic.',
       },
       {
-        id: 'run60', label: 'Servers running before the jump, 60% rule', formula: '1,500 ÷ (1,000 × 0.6), rounded up', unit: 'servers', answer: 3, accept: v => v === 3,
-        hint: () => '1,500 ÷ 600 = 2.5, rounded up.',
+        id: 'need', label: 'Servers that must already be running when the jump hits', formula: '2,500 ÷ 1,000, rounded up', unit: 'servers', answer: 3, accept: v => v === 3,
+        hint: () => '2,500 ÷ 1,000 = 2.5, and you can’t run half a server. The jump is instant, so waiting for new ones is too late.',
       },
       {
-        id: 'room', label: 'Capacity when the jump hits, 60% rule', formula: '3 × 1,000', unit: 'req/s', answer: 3000, accept: v => v === 3000,
-        hint: () => 'Three servers are already running.', note: 'More than 2,500 ✓ (the 90% rule has only 2,000 ✗)',
+        id: 'rule', label: 'The latest rule on the menu that still calls for a third server', formula: 'the highest of 30, 45, 60, 65, 85 that is below 75', unit: '%', answer: 65, accept: v => v === 65,
+        hint: () => 'It has to be below 75%, or the two servers never look busy enough. Later rules mean a smaller bill.', note: 'Check: 1,500 ÷ (1,000 × 0.65) = 2.3, rounded up to 3 ✓ (85% gives only 2 ✗)',
       },
       {
-        id: 'cost', label: 'Monthly cost', formula: '2 always-on × $100 + $40 autoscaler', unit: '$', answer: 240, accept: v => v === 240,
-        hint: () => 'Two servers at $100 plus the autoscaler.', note: 'Within the $250 budget ✓',
+        id: 'cost', label: 'Monthly cost of the parts', formula: '2 always-on × $100 + $40 autoscaler', unit: '$', answer: 240, accept: v => v === 240,
+        hint: () => 'Two servers at $100 plus the autoscaler.', note: 'Plus the usage bill when it adds servers. A rule earlier than 65% adds them sooner, and you pay for every minute.',
       },
     ],
-    plan: { always: 2, auto: true, target: 'early' },
-    planText: '2 always-on servers + an autoscaler that adds servers at 60% busy, $240/mo.',
+    plan: { always: 2, auto: true, target: 't65' },
+    planText: '2 always-on servers + an autoscaler that adds servers at 65% busy: the latest rule that still has 3 servers running before the jump, so the smallest bill.',
   },
 
   quiz: [
@@ -276,6 +306,16 @@ export const autoscaling: Lesson = {
         { text: 'You’d run many mostly idle servers and pay for all of them', correct: true, why: 'Headroom costs money. Pick enough to cover the time a new server takes to start.' },
         { text: 'The autoscaler can’t go that low', why: 'Most can. The problem is the bill.' },
         { text: 'Servers break below 20%', why: 'Idle servers are fine, just expensive.' },
+      ],
+    },
+    {
+      tag: 'Headroom',
+      q: <>Normal traffic is <b>1,500 req/s</b>, with <b>2</b> always-on servers (<b>1,000</b> each) and an <b>80%</b> rule. Traffic jumps instantly to <b>2,500</b>. What happens?</>,
+      options: [
+        { text: 'A third server is already running, so it’s fine', why: 'Two servers at 1,500 are 75% busy, below the 80% rule, so nothing was added.' },
+        { text: 'Requests fail until a new server finishes starting', correct: true, why: 'Only 2 servers (2,000 req/s) were running when 2,500 arrived. The rule never saw a reason to start a third.' },
+        { text: 'The autoscaler starts one before the jump', why: 'It can’t see the future. It reacts to how busy the running servers are.' },
+        { text: 'Nothing, servers can run above 100%', why: 'A server can’t handle more than it can handle.' },
       ],
     },
   ],

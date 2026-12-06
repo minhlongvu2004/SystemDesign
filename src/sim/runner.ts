@@ -29,6 +29,8 @@ export interface CaseResult {
   ms: number | null
   served: number
   dropped: number
+  /** server-seconds the autoscaler's extra servers were on during the whole case */
+  spareSec: number
 }
 
 export interface RunOptions {
@@ -87,7 +89,7 @@ export function stepRun(r: Run): void {
   const ms = served ? ((r.world.counters.waitSum - m.waitSum) / served) * 1000 + NET_MS : null
   const slow = r.opts.maxMs != null && (ms == null || ms > r.opts.maxMs)
   const pass = failPct < r.opts.maxFailPct && served > 0 && !slow
-  r.results.push({ pass, failPct, ms, served, dropped })
+  r.results.push({ pass, failPct, ms, served, dropped, spareSec: r.world.spareSec })
 
   if (!pass && r.opts.mode === 'submit') {
     r.done = true

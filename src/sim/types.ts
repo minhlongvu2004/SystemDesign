@@ -201,6 +201,8 @@ export interface World {
   falling: FallingDot[]
   /** serve/drop events inside the stats window, oldest first */
   events: SimEvent[]
+  /** server-seconds the autoscaler's extra servers have been switched on (what the cloud bills by the minute) */
+  spareSec: number
   /** cumulative dots served / dropped since the world was created */
   counters: { served: number; dropped: number; waitSum: number }
   /** current requests per second */

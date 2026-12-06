@@ -78,6 +78,10 @@ export interface Lesson {
     maxMs?: number
     seed: number
     hint(d: Design, failedAt: number, r: CaseResult): ReactNode
+    /** a monthly cost only the run can show (e.g. servers billed by the minute); it counts against the budget with the design's price */
+    bill?: { extra(d: Design, results: CaseResult[]): number; label: string }
+    /** the cheapest design that passes; after a pass the learner is told what it costs (not what it is) */
+    best?: Design
   }
   math: {
     intro: ReactNode

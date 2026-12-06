@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { designCost } from '../../lessons/designs'
+import { gradeAll } from '../../sim/runner'
 import { CaseList } from './CaseList'
 import type { StageProps } from './types'
 
@@ -10,6 +11,19 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
   const cost = designCost(b.parts, d)
   const { show, startRun, stopRun, skipRun } = sim
   const recorded = useRef<object | null>(null)
+
+  // some lessons add a bill that only the run can show (usage), which counts against the budget too
+  const extra = r?.done && s.bill ? s.bill.extra(d, r.results) : 0
+  const total = cost + extra
+  const passedCases = !!r?.done && r.accepted
+  const accepted = passedCases && total <= b.budget
+  const overBudget = passedCases && !accepted
+  // what the cheapest passing design costs: one run of it, only once the learner has passed
+  const bestTotal = useMemo(() => {
+    if (!accepted || !s.best || !s.bill) return null
+    const run = gradeAll({ mode: 'submit', cases: s.cases, topology: b.topology(s.best), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs })
+    return designCost(b.parts, s.best) + s.bill.extra(s.best, run.results)
+  }, [accepted]) // eslint-disable-line react-hooks/exhaustive-deps -- depends only on the lesson and on passing
 
   const begin = () => startRun({ mode: 'submit', cases: s.cases, topology: b.topology(d), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs })
 
@@ -26,13 +40,14 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
     if (live?.done && recorded.current !== live) {
       recorded.current = live
       dispatch({ type: 'submitDone', run: live })
-      if (live.accepted) {
+      const bill = s.bill ? s.bill.extra(d, live.results) : 0
+      if (live.accepted && cost + bill <= b.budget) {
         dispatch({ type: 'completePart', part: 2 })
         dispatch({ type: 'completePart', part: 3 })
         onAccepted?.(d)
       }
     }
-  }, [live, dispatch, onAccepted, d])
+  }, [live, dispatch, onAccepted, d, s, b.budget, cost])
 
   return (
     <>
@@ -46,15 +61,32 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
           <button className="btn" onClick={skipRun}>Skip animation ⏭</button>
         </div>
       )}
-      {r?.done && r.accepted && (
+      {accepted && (
         <div className="call ok" role="status">
           <div className="verdict">✅ Accepted</div>
-          All {s.cases.length} hidden cases passed, for <b>${cost}/month</b> (${b.budget - cost} under budget).
+          All {s.cases.length} hidden cases passed, for <b>${total}/month</b>
+          {s.bill ? <> (${cost} for the parts + ${extra} {s.bill.label})</> : <> (${b.budget - cost} under budget)</>}.
+          {bestTotal != null && (
+            <>
+              <br /><br />
+              {total <= bestTotal
+                ? <>🏆 <b>That’s the cheapest design that passes.</b></>
+                : <>💡 <b>Passing isn’t the same as best.</b> A different design passes the same cases for <b>${bestTotal}/month</b>, ${total - bestTotal} less. The math step shows how to find it on paper.</>}
+            </>
+          )}
           <br /><br />
           You found it by experimenting. Next, see how an engineer would have predicted it on paper.
         </div>
       )}
-      {r?.done && !r.accepted && r.failedAt != null && (
+      {overBudget && s.bill && (
+        <div className="call bad" role="status">
+          <div className="verdict">❌ Passed every case, but over budget</div>
+          Your parts cost ${cost}, and the {s.bill.label} came to <b>${extra}</b>: <b>${total}/month</b> against a ${b.budget} budget.
+          <br />
+          Look at what the autoscaler did during the rushes: how many extra servers did it switch on, and how early?
+        </div>
+      )}
+      {r?.done && !passedCases && r.failedAt != null && (
         <>
           <div className="call bad" role="status">
             <div className="verdict">❌ Failed on case {r.failedAt + 1} of {s.cases.length}</div>
@@ -65,7 +97,7 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
       )}
       {r?.done && (
         <div className="row">
-          {r.accepted ? (
+          {accepted ? (
             <>
               <button className="btn primary" onClick={next}>The math behind it →</button>
               <button className="btn" onClick={() => go(2)}>← Build</button>
