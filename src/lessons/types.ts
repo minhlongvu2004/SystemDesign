@@ -74,6 +74,8 @@ export interface Lesson {
   submit: {
     cases: TrafficCase[]
     maxFailPct: number
+    /** if set, a case also fails when replies average slower than this (ms) */
+    maxMs?: number
     seed: number
     hint(d: Design, failedAt: number, r: CaseResult): ReactNode
   }

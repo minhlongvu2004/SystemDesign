@@ -60,14 +60,14 @@ export function BuildStage({ lesson, state, dispatch, sim, onDesignChange }: Sta
       </div>
       <button
         className="btn" disabled={busy || empty}
-        onClick={() => startRun({ mode: 'examples', cases: b.examples, topology: b.topology(d), seed: PRACTICE_SEED, maxFailPct: lesson.submit.maxFailPct })}
+        onClick={() => startRun({ mode: 'examples', cases: b.examples, topology: b.topology(d), seed: PRACTICE_SEED, maxFailPct: lesson.submit.maxFailPct, maxMs: lesson.submit.maxMs })}
       >
         ▶ Run examples
       </button>
-      {examplesRun && !examplesRun.done && <CaseList cases={b.examples} results={examplesRun.results} running={examplesRun.index} hidden={false} />}
+      {examplesRun && !examplesRun.done && <CaseList cases={b.examples} results={examplesRun.results} running={examplesRun.index} hidden={false} showMs={lesson.submit.maxMs != null} />}
       {(!examplesRun || examplesRun.done) && state.exResults && (
         <>
-          <CaseList cases={b.examples} results={state.exResults} running={null} hidden={false} />
+          <CaseList cases={b.examples} results={state.exResults} running={null} hidden={false} showMs={lesson.submit.maxMs != null} />
           <p className="muted">Examples are small. Real traffic is much bigger, so do the maths before you submit!</p>
         </>
       )}

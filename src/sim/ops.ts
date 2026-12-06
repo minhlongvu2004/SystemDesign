@@ -26,7 +26,7 @@ export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: strin
   const a = w.pos[fromId], b = w.pos[toId]
   const from = { x: a.x + EDGE[w.specs[fromId].kind], y: a.y + jitterY }
   const to = { x: b.x - EDGE[w.specs[toId].kind], y: b.y }
-  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc, client })
+  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client })
 }
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */
@@ -45,6 +45,7 @@ export function recordServe(w: World, serverId: NodeId, wait: number, client: Cl
   }
   w.events.push({ t: w.now, type: 'serve', wait })
   w.counters.served++
+  w.counters.waitSum += wait
   const s = w.nodes[serverId] as ServerState
   if (s.kind === 'server') s.lastServe = w.now
   const shop = w.topology.nodes.find(n => n.kind === 'shoppers')

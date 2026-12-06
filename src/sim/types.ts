@@ -30,6 +30,8 @@ export interface NodeSpec {
   limit?: number
   /** Queues: most jobs held, and how long (s) a job may wait before it's thrown away. */
   maxWait?: number
+  /** Extra network time (ms, there and back) to reach this part: how far away it is. */
+  netMs?: number
   /** Fixed vertical position on the canvas (otherwise spread down the column). */
   y?: number
 }
@@ -171,7 +173,7 @@ export interface World {
   /** serve/drop events inside the stats window, oldest first */
   events: SimEvent[]
   /** cumulative dots served / dropped since the world was created */
-  counters: { served: number; dropped: number }
+  counters: { served: number; dropped: number; waitSum: number }
   /** current requests per second */
   traffic: number
   nextSpawn: number

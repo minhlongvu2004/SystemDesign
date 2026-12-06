@@ -87,6 +87,8 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
         ctx.setLineDash(live ? [] : [4, 6])
         line(ctx, LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.lineTo(x1, b.y) })
         ctx.setLineDash([])
+        const far = w.specs[id].netMs ?? 0
+        if (far >= 50) text(ctx, `🌍 +${far} ms`, (x0 + x1) / 2, (a.y + b.y) / 2 - 12, '600 11px Inter', FAINT_TEXT)
       }
     }
   }

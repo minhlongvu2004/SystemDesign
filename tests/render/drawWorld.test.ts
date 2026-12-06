@@ -132,3 +132,15 @@ describe('drawWorld with a message queue', () => {
     expect(t.some(s => /^[\d,]+ waiting$/.test(s))).toBe(true)
   })
 })
+
+describe('drawWorld with a far-away part', () => {
+  it('labels the link with how far away it is', () => {
+    const w = createWorld({ colX: [90, 330, 600], nodes: [
+      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['o'] },
+      { id: 'o', kind: 'server', col: 2, label: 'Origin', capacity: 2000, color: '#3b82f6', netMs: 250 },
+    ] }, 1)
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    expect(texts(ctx)).toContain('🌍 +250 ms')
+  })
+})

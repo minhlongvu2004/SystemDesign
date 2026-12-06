@@ -11,7 +11,7 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
   const { show, startRun, stopRun, skipRun } = sim
   const recorded = useRef<object | null>(null)
 
-  const begin = () => startRun({ mode: 'submit', cases: s.cases, topology: b.topology(d), seed: s.seed, maxFailPct: s.maxFailPct })
+  const begin = () => startRun({ mode: 'submit', cases: s.cases, topology: b.topology(d), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs })
 
   useEffect(() => {
     if (state.submitRequested) {
@@ -39,7 +39,7 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
       <h2>4 · Submit</h2>
       <p className="muted">Your design: {b.describe(d)}</p>
       {!r && <button className="btn go" disabled={b.isEmpty(d) || cost > b.budget} onClick={begin}>Submit ▶</button>}
-      {r && <CaseList cases={s.cases} results={r.results} running={r.done ? null : r.index} hidden />}
+      {r && <CaseList cases={s.cases} results={r.results} running={r.done ? null : r.index} hidden showMs={s.maxMs != null} />}
       {r && !r.done && (
         <div className="row">
           <p className="muted" role="status">Running case {r.index + 1} of {s.cases.length}: {s.cases[r.index].name}…</p>

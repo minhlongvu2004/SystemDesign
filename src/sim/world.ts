@@ -14,7 +14,7 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
   }
   return {
     now: 0, rng: createRng(seed), topology: t, specs, pos: layout(t), nodes,
-    dots: [], falling: [], events: [], counters: { served: 0, dropped: 0 },
+    dots: [], falling: [], events: [], counters: { served: 0, dropped: 0, waitSum: 0 },
     traffic: 0, nextSpawn: Infinity, scheduled: [...scheduled].sort((a, b) => a.at - b.at),
     botTraffic: 0, botClients: 1, nextBotSpawn: Infinity,
     shopperPerClient: t.nodes.find(n => n.kind === 'shoppers')?.perClient ?? 3,

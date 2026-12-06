@@ -6,10 +6,12 @@ interface Props {
   /** index of the case running now, or null */
   running: number | null
   hidden: boolean
+  /** also show each case's average reply time */
+  showMs?: boolean
 }
 
 /** One row per test case: ✓ passed, ✗ failed, ▶ running, 🔒 hidden and not run yet. */
-export function CaseList({ cases, results, running, hidden }: Props) {
+export function CaseList({ cases, results, running, hidden, showMs }: Props) {
   return (
     <div className="cases">
       {cases.map((c, i) => {
@@ -23,7 +25,7 @@ export function CaseList({ cases, results, running, hidden }: Props) {
           <div key={i} className={`case ${cls}`}>
             <span className="st" aria-hidden="true">{st}</span>
             <span>{label}</span>
-            <span className="pct">{r ? `${(r.failPct * 100).toFixed(1)}% failed` : ''}</span>
+            <span className="pct">{r ? `${(r.failPct * 100).toFixed(1)}% failed${showMs && r.ms != null ? ` · ${Math.round(r.ms)} ms` : ''}` : ''}</span>
             <span className="sr-only">{status}</span>
           </div>
         )

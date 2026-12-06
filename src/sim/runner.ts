@@ -1,4 +1,4 @@
-import { STEP } from './constants'
+import { NET_MS, STEP } from './constants'
 import { createWorld, setBots, setTraffic, stepWorld } from './world'
 import type { CaseEvent, Topology, World } from './types'
 
@@ -23,6 +23,8 @@ export interface TrafficCase {
 export interface CaseResult {
   pass: boolean
   failPct: number
+  /** average reply time (ms) while measuring, or null if nothing was served */
+  ms: number | null
   served: number
   dropped: number
 }
@@ -33,6 +35,8 @@ export interface RunOptions {
   topology: Topology
   seed: number
   maxFailPct: number
+  /** if set, a case also fails when the average reply time is above this (ms) */
+  maxMs?: number
 }
 
 export interface Run {
@@ -45,7 +49,7 @@ export interface Run {
   failedAt: number | null
   accepted: boolean
   /** counters at the moment measuring started in the current case */
-  mark: { served: number; dropped: number } | null
+  mark: { served: number; dropped: number; waitSum: number } | null
 }
 
 function freshWorld(o: RunOptions, i: number): World {
@@ -73,12 +77,14 @@ export function stepRun(r: Run): void {
   if (!r.mark && r.elapsed >= c.from) r.mark = { ...r.world.counters }
   if (r.elapsed < c.dur) return
 
-  const m = r.mark ?? { served: 0, dropped: 0 }
+  const m = r.mark ?? { served: 0, dropped: 0, waitSum: 0 }
   const served = r.world.counters.served - m.served
   const dropped = r.world.counters.dropped - m.dropped
   const failPct = dropped / Math.max(1, served + dropped)
-  const pass = failPct < r.opts.maxFailPct && served > 0
-  r.results.push({ pass, failPct, served, dropped })
+  const ms = served ? ((r.world.counters.waitSum - m.waitSum) / served) * 1000 + NET_MS : null
+  const slow = r.opts.maxMs != null && (ms == null || ms > r.opts.maxMs)
+  const pass = failPct < r.opts.maxFailPct && served > 0 && !slow
+  r.results.push({ pass, failPct, ms, served, dropped })
 
   if (!pass && r.opts.mode === 'submit') {
     r.done = true
