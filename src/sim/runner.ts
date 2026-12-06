@@ -1,0 +1,96 @@
+import { STEP } from './constants'
+import { createWorld, setTraffic, stepWorld } from './world'
+import type { CaseEvent, Topology, World } from './types'
+
+export interface TrafficCase {
+  name: string
+  desc: string
+  /** req/s this case needs (used by hints) */
+  need: number
+  /** case length in seconds */
+  dur: number
+  /** measuring starts this many seconds into the case */
+  from: number
+  /** traffic (req/s) at t seconds into the case */
+  at(t: number): number
+  events?: CaseEvent[]
+}
+
+export interface CaseResult {
+  pass: boolean
+  failPct: number
+  served: number
+  dropped: number
+}
+
+export interface RunOptions {
+  mode: 'examples' | 'submit'
+  cases: TrafficCase[]
+  topology: Topology
+  seed: number
+  maxFailPct: number
+}
+
+export interface Run {
+  opts: RunOptions
+  index: number
+  elapsed: number
+  world: World
+  results: CaseResult[]
+  done: boolean
+  failedAt: number | null
+  accepted: boolean
+  /** counters at the moment measuring started in the current case */
+  mark: { served: number; dropped: number } | null
+}
+
+function freshWorld(o: RunOptions, i: number): World {
+  return createWorld(o.topology, o.seed + i, o.cases[i]?.events)
+}
+
+export function startRun(opts: RunOptions): Run {
+  return {
+    opts, index: 0, elapsed: 0, world: freshWorld(opts, 0), results: [],
+    done: opts.cases.length === 0, failedAt: null, accepted: false, mark: null,
+  }
+}
+
+/** Advance the run by one STEP: traffic follows the case, then the world steps; grade at the end of each case. */
+export function stepRun(r: Run): void {
+  if (r.done) return
+  const c = r.opts.cases[r.index]
+  setTraffic(r.world, c.at(r.elapsed))
+  stepWorld(r.world)
+  r.elapsed += STEP
+  if (!r.mark && r.elapsed >= c.from) r.mark = { ...r.world.counters }
+  if (r.elapsed < c.dur) return
+
+  const m = r.mark ?? { served: 0, dropped: 0 }
+  const served = r.world.counters.served - m.served
+  const dropped = r.world.counters.dropped - m.dropped
+  const failPct = dropped / Math.max(1, served + dropped)
+  const pass = failPct < r.opts.maxFailPct && served > 0
+  r.results.push({ pass, failPct, served, dropped })
+
+  if (!pass && r.opts.mode === 'submit') {
+    r.done = true
+    r.failedAt = r.index
+    return
+  }
+  if (r.index + 1 >= r.opts.cases.length) {
+    r.done = true
+    r.accepted = r.opts.mode === 'submit' && r.results.every(x => x.pass)
+    return
+  }
+  r.index++
+  r.elapsed = 0
+  r.mark = null
+  r.world = freshWorld(r.opts, r.index)
+}
+
+/** Run every case to the end without drawing anything. */
+export function gradeAll(opts: RunOptions): Run {
+  const r = startRun(opts)
+  while (!r.done) stepRun(r)
+  return r
+}
