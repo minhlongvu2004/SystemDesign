@@ -1,6 +1,6 @@
 import type { BlockBehavior } from './index'
 import { REQ_PER_DOT, STEP, TIMEOUT_S } from '../constants'
-import { IN_COLOR, recordDrop, recordServe, sendRequest } from '../ops'
+import { IN_COLOR, nextHop, recordDrop, recordServe, sendRequest } from '../ops'
 import type { ServerState } from '../types'
 
 /**
@@ -34,8 +34,9 @@ export const server: BlockBehavior = {
     for (let g = 0; g < 40; g++) {
       if (s.busy && w.now >= s.busy.end) {
         const total = s.busy.acc + w.now - s.busy.enq
-        const next = w.specs[id].to?.[0]
+        const next = nextHop(w, id)
         if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total, s.busy.client); s.lastServe = w.now }
+        else if (w.specs[id].to?.length) recordDrop(w, w.pos[id], id, s.busy.client) // everything after it is down
         else recordServe(w, id, total, s.busy.client)
         s.freeAt = s.busy.end
         s.busy = null

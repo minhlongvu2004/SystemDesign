@@ -87,3 +87,27 @@ describe('drawWorld with a bot and a rate limiter', () => {
     expect(t.some(s => /10 req\/s each/.test(s))).toBe(true)
   })
 })
+
+describe('drawWorld with a dead load balancer and a standby', () => {
+  it('marks the dead balancer down and shows the standby taking over', async () => {
+    const { killNode } = await import('../../src/sim/world')
+    const w = createWorld({
+      colX: [80, 320, 620],
+      nodes: [
+        { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['lb', 'lb2'] },
+        { id: 'lb', kind: 'balancer', col: 1, label: 'Load balancer', rule: 'rr', to: ['a'] },
+        { id: 'lb2', kind: 'balancer', col: 1, label: 'Standby', rule: 'rr', to: ['a'] },
+        server('a', 1000, 'Server A'),
+      ],
+    }, 1)
+    setTraffic(w, 500)
+    for (let i = 0; i < 60; i++) stepWorld(w)
+    killNode(w, 'lb')
+    for (let i = 0; i < 180; i++) stepWorld(w)
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    const t = texts(ctx)
+    expect(t).toContain('✖ down')
+    expect(t).toContain('standby · active')
+  })
+})

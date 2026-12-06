@@ -116,6 +116,10 @@ export interface BalancerState {
   kind: 'balancer'
   /** round-robin counter */
   rr: number
+  alive: boolean
+  killedAt: number | null
+  /** shoppers' health check has noticed it is dead */
+  detected: boolean
 }
 
 export interface CacheState {

@@ -2,7 +2,7 @@ import { HEALTH_DETECT_S, NET_MS, REQ_PER_DOT, STATS_WINDOW_S, STEP } from './co
 import { createRng } from './rng'
 import { layout } from './layout'
 import { BLOCKS } from './blocks'
-import { BOT_COLOR, IN_COLOR, sendRequest } from './ops'
+import { BOT_COLOR, IN_COLOR, nextHop, recordDrop, sendRequest } from './ops'
 import type { CaseEvent, LiveStats, NodeId, NodeSpec, NodeState, ServerState, Topology, World } from './types'
 
 export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = []): World {
@@ -49,11 +49,13 @@ export function setTraffic(w: World, reqPerSec: number): void {
 
 export function killNode(w: World, id: NodeId): void {
   const s = w.nodes[id]
-  if (!s || s.kind !== 'server' || !s.alive) return
+  if (!s || (s.kind !== 'server' && s.kind !== 'balancer') || !s.alive) return
   s.alive = false
   s.killedAt = w.now
-  s.queue.length = 0
-  s.busy = null
+  if (s.kind === 'server') {
+    s.queue.length = 0
+    s.busy = null
+  }
 }
 
 function servers(w: World): [NodeId, ServerState][] {
@@ -69,7 +71,12 @@ function fire(w: World, e: CaseEvent): void {
 
 function spawn(w: World): void {
   const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
-  const target = shop?.to?.[0]
+  const target = shop ? nextHop(w, shop.id) : null
+  if (shop && !target && shop.to?.length) {
+    // every way in is down: the request fails at the door
+    const p = w.pos[shop.id]
+    return recordDrop(w, { x: p.x + 50, y: p.y })
+  }
   if (!shop || !target || !w.specs[target]) return
   const color = w.specs[target].kind === 'server' ? (w.specs[target].color ?? IN_COLOR) : IN_COLOR
   sendRequest(w, shop.id, target, color, (w.rng.next() - 0.5) * 18)
@@ -77,7 +84,7 @@ function spawn(w: World): void {
 
 function spawnBot(w: World): void {
   const bot = w.topology.nodes.find(n => n.kind === 'bots')
-  const target = bot?.to?.[0]
+  const target = bot ? nextHop(w, bot.id) : null
   if (!bot || !target || !w.specs[target]) return
   sendRequest(w, bot.id, target, BOT_COLOR, (w.rng.next() - 0.5) * 18, 0, 'bot')
 }
@@ -96,8 +103,8 @@ export function stepWorld(w: World): void {
     w.nextBotSpawn = w.botTraffic > 0 ? w.nextBotSpawn + w.rng.expo(w.botTraffic / REQ_PER_DOT) : Infinity
   }
   while (w.scheduled.length && w.scheduled[0].at <= w.now) fire(w, w.scheduled.shift()!)
-  for (const [, s] of servers(w)) {
-    if (!s.alive && !s.detected && s.killedAt != null && w.now - s.killedAt > HEALTH_DETECT_S) s.detected = true
+  for (const s of Object.values(w.nodes)) {
+    if ((s.kind === 'server' || s.kind === 'balancer') && !s.alive && !s.detected && s.killedAt != null && w.now - s.killedAt > HEALTH_DETECT_S) s.detected = true
   }
   for (const n of w.topology.nodes) BLOCKS[n.kind].step?.(w, n.id)
   const arrived = []

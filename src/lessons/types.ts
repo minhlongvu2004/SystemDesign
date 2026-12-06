@@ -55,6 +55,8 @@ export interface Lesson {
     topology: Topology
     slider: { min: number; max: number; step: number; start: number }
     breakAt: { failPct: number; forSeconds: number }
+    /** things that happen on their own while the learner watches, e.g. a crash */
+    events?: CaseEvent[]
   }
   learn: LearnStep[]
   build: {

@@ -9,7 +9,7 @@ export function ProblemStage({ lesson, state, dispatch, sim, next }: StageProps)
   const since = useRef<number | null>(null)
 
   useEffect(() => {
-    show(p.topology, { traffic: state.problemTraffic })
+    show(p.topology, { traffic: state.problemTraffic, events: p.events })
   }, [show, p.topology]) // eslint-disable-line react-hooks/exhaustive-deps -- re-show only when the stage opens
 
   useEffect(() => {

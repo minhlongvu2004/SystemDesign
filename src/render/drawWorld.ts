@@ -1,6 +1,7 @@
 import { W, H } from '../sim/constants'
 import { EDGE } from '../sim/layout'
-import type { CacheState, LimiterState, NodeSpec, ServerState, World } from '../sim/types'
+import type { BalancerState, CacheState, LimiterState, NodeSpec, ServerState, World } from '../sim/types'
+import { nextHop } from '../sim/ops'
 import type { Mood } from './mood'
 import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
 import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
@@ -56,6 +57,16 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
   text(ctx, '1 dot ≈ 50 req/s', 12, H - 12, '500 10.5px "JetBrains Mono"', FAINT_TEXT, 'left')
 }
 
+/** A node listed after the first in a non-balancer's next hops is a standby; it's active when traffic now goes to it. */
+function standbyState(w: World, id: string): 'no' | 'idle' | 'active' {
+  for (const n of w.topology.nodes) {
+    if (n.kind === 'balancer') continue
+    const i = (n.to ?? []).indexOf(id)
+    if (i > 0) return nextHop(w, n.id) === id ? 'active' : 'idle'
+  }
+  return 'no'
+}
+
 function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], routed: Set<string>): void {
   for (const n of nodes) {
     const a = w.pos[n.id]
@@ -70,7 +81,11 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
         ctx.setLineDash([])
         if (target.detected) text(ctx, 'health check ✖', (x0 + x1) / 2 + 20, (a.y + b.y) / 2 + 14, '600 11px Inter', '#dc2626')
       } else {
+        const failover = (n.to?.length ?? 0) > 1 && n.kind !== 'balancer'
+        const live = !failover || nextHop(w, n.id) === id
+        ctx.setLineDash(live ? [] : [4, 6])
         line(ctx, LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.lineTo(x1, b.y) })
+        ctx.setLineDash([])
       }
     }
   }
@@ -90,11 +105,13 @@ function drawShoppers(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, view
 }
 
 function drawBalancer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
-  const p = w.pos[n.id]
-  roundRect(ctx, p.x - 48, p.y - 38, 96, 76, 16, BALANCER.fill, BALANCER.stroke, 1.2)
-  balancerIcon(ctx, p.x, p.y, BALANCER.icon)
-  text(ctx, 'Balancer', p.x, p.y + 20, '600 13px Inter', BALANCER.text)
-  text(ctx, RULE_NAMES[n.rule ?? 'rr'], p.x, p.y + 52, '11.5px Inter', BALANCER.sub)
+  const p = w.pos[n.id], b = w.nodes[n.id] as BalancerState, sb = standbyState(w, n.id)
+  const dead = !b.alive
+  roundRect(ctx, p.x - 48, p.y - 38, 96, 76, 16, dead ? SERVER_STATE.dead.fill : BALANCER.fill, dead ? SERVER_STATE.dead.stroke : BALANCER.stroke, 1.2)
+  balancerIcon(ctx, p.x, p.y, dead ? SERVER_STATE.dead.icon : BALANCER.icon)
+  text(ctx, 'Balancer', p.x, p.y + 20, '600 13px Inter', dead ? SERVER_STATE.dead.text : BALANCER.text)
+  const sub = dead ? '✖ down' : sb === 'active' ? 'standby · active' : sb === 'idle' ? 'standby' : RULE_NAMES[n.rule ?? 'rr']
+  text(ctx, sub, p.x, p.y + 52, '11.5px Inter', dead ? SERVER_STATE.dead.text : BALANCER.sub)
 }
 
 function drawBot(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
@@ -133,7 +150,7 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
   let sub = `busy ${Math.round(s.util * 100)}%`
   if (!s.alive) { st = SERVER_STATE.dead; sub = s.detected ? '✖ down (skipped)' : '✖ crashed' }
   else if (hot) { st = SERVER_STATE.hot; sub = 'overloaded!' }
-  else if (idle) { st = SERVER_STATE.idle; sub = 'idle' }
+  else if (idle) { st = SERVER_STATE.idle; sub = standbyState(w, n.id) === 'no' ? 'idle' : 'standby' }
   else if (s.util > 0.85) st = SERVER_STATE.busy
 
   roundRect(ctx, x, y - 26, wd, 52, 12, st.fill, st.stroke, 1.2)

@@ -27,8 +27,9 @@ export function pickTarget(w: World, balancerId: NodeId): NodeId | null {
 
 /** A load balancer: passes each request on to one server. */
 export const balancer: BlockBehavior = {
-  create: () => ({ kind: 'balancer', rr: 0 }),
+  create: () => ({ kind: 'balancer', rr: 0, alive: true, killedAt: null, detected: false }),
   receive: (w, id, dot) => {
+    if (!(w.nodes[id] as BalancerState).alive) return recordDrop(w, dot.to, undefined, dot.client)
     const target = pickTarget(w, id)
     if (!target) return recordDrop(w, dot.to, undefined, dot.client)
     ;(w.nodes[target] as ServerState).inflight++

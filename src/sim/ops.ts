@@ -10,6 +10,17 @@ function travel(from: Vec, to: Vec): number {
   return Math.min(DOT_MAX_S, Math.max(DOT_MIN_S, Math.hypot(to.x - from.x, to.y - from.y) / DOT_SPEED))
 }
 
+/** The first of a node's next hops that isn't known to be dead (standbys are listed after the main one). */
+export function nextHop(w: World, id: NodeId): NodeId | null {
+  for (const t of w.specs[id]?.to ?? []) {
+    const s = w.nodes[t]
+    if (!s) continue
+    if ((s.kind === 'server' || s.kind === 'balancer') && !s.alive && s.detected) continue
+    return t
+  }
+  return null
+}
+
 /** Send a request dot from one node's right edge to another node's left edge. */
 export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper'): void {
   const a = w.pos[fromId], b = w.pos[toId]

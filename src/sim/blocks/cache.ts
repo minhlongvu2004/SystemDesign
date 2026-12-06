@@ -1,6 +1,6 @@
 import type { BlockBehavior } from './index'
 import { CACHE_S } from '../constants'
-import { IN_COLOR, recordDrop, recordServe, sendRequest } from '../ops'
+import { IN_COLOR, nextHop, recordDrop, recordServe, sendRequest } from '../ops'
 import type { CacheState } from '../types'
 
 /**
@@ -20,7 +20,7 @@ export const cache: BlockBehavior = {
       c.lastHit = w.now
       return recordServe(w, id, acc, dot.client)
     }
-    const next = w.specs[id].to?.[0]
+    const next = nextHop(w, id)
     if (!next || !w.specs[next]) return recordDrop(w, dot.to, undefined, dot.client)
     sendRequest(w, id, next, IN_COLOR, 0, acc, dot.client)
   },

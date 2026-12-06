@@ -1,5 +1,5 @@
 import type { BlockBehavior } from './index'
-import { IN_COLOR, recordBlockedBot, recordDrop, sendRequest } from '../ops'
+import { IN_COLOR, nextHop, recordBlockedBot, recordDrop, sendRequest } from '../ops'
 import type { LimiterState } from '../types'
 
 /**
@@ -14,7 +14,7 @@ export const limiter: BlockBehavior = {
     const client = dot.client ?? 'shopper'
     const perClient = client === 'bot' ? w.botTraffic / w.botClients : w.shopperPerClient
     l.credit[client] += perClient > 0 ? Math.min(1, l.limit / perClient) : 1
-    const next = w.specs[id].to?.[0]
+    const next = nextHop(w, id)
     if (l.credit[client] >= 1 - 1e-9 && next && w.specs[next]) {
       l.credit[client] -= 1
       return sendRequest(w, id, next, client === 'bot' ? dot.color : IN_COLOR, 0, dot.acc ?? 0, client)
