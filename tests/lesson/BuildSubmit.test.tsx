@@ -18,20 +18,20 @@ const skip = () => userEvent.click(screen.getByRole('button', { name: /Skip anim
 describe('Build', () => {
   it('starts with one small server for $100', async () => {
     await openBuild()
-    expect(screen.getByText('$100 / $500 per month')).toBeInTheDocument()
+    expect(screen.getByText('$100 / $700 per month')).toBeInTheDocument()
   })
   it('prices 4 small servers + a load balancer at $450', async () => {
     await openBuild()
     await add('small server', 3)
     await lbOn()
-    expect(screen.getByText('$450 / $500 per month')).toBeInTheDocument()
+    expect(screen.getByText('$450 / $700 per month')).toBeInTheDocument()
   })
   it('blocks Submit when over budget', async () => {
     await openBuild()
     await add('small server', 3)
     await lbOn()
     await add('big server')
-    expect(screen.getByText('Over budget by $250. Remove something.')).toBeInTheDocument()
+    expect(screen.getByText('Over budget by $50. Remove something.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Submit: run 5 hidden cases/ })).toBeDisabled()
   })
 })
@@ -45,7 +45,7 @@ describe('Submit', () => {
     await skip()
     expect(await screen.findByText('✅ Accepted')).toBeInTheDocument()
     expect(onAccepted).toHaveBeenCalledTimes(1)
-    expect(onAccepted).toHaveBeenCalledWith({ small: 4, big: 0, lb: true, rule: 'rr' })
+    expect(onAccepted).toHaveBeenCalledWith({ small: 4, medium: 0, big: 0, lb: true, rule: 'rr' })
   })
   it('fails 3 small servers + a load balancer and names the case', async () => {
     const onAccepted = await openBuild()

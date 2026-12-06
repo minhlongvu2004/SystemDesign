@@ -15,7 +15,7 @@ import { FakeStorage } from './fakeStorage'
 describe('final review fixes', () => {
   it('marks Build and Submit done when a submit is accepted', async () => {
     const onPartDone = vi.fn()
-    render(<LessonPage lesson={loadBalancing} saved={{ design: { small: 4, big: 0, lb: true, rule: 'rr' } }} onPartDone={onPartDone} />)
+    render(<LessonPage lesson={loadBalancing} saved={{ design: { small: 4, medium: 0, big: 0, lb: true, rule: 'rr' } }} onPartDone={onPartDone} />)
     await userEvent.click(screen.getByRole('tab', { name: /Build/ }))
     await userEvent.click(screen.getByRole('button', { name: /Submit: run 5 hidden cases/ }))
     await userEvent.click(screen.getByRole('button', { name: /Skip animation/ }))
@@ -39,10 +39,10 @@ describe('final review fixes', () => {
 
   it('falls back to the starting design when a saved design is invalid', () => {
     const start = loadBalancing.build.start
-    expect(sanitizeDesign(loadBalancing, { small: 'x', big: 0, lb: false, rule: 'rr' })).toEqual(start)
-    expect(sanitizeDesign(loadBalancing, { small: -1, big: 0, lb: false, rule: 'rr' })).toEqual(start)
-    expect(sanitizeDesign(loadBalancing, { small: 4, big: 0, lb: true })).toEqual(start)
-    expect(sanitizeDesign(loadBalancing, { small: 4, big: 0, lb: true, rule: 'least' })).toEqual({ small: 4, big: 0, lb: true, rule: 'least' })
+    expect(sanitizeDesign(loadBalancing, { small: 'x', medium: 0, big: 0, lb: false, rule: 'rr' })).toEqual(start)
+    expect(sanitizeDesign(loadBalancing, { small: -1, medium: 0, big: 0, lb: false, rule: 'rr' })).toEqual(start)
+    expect(sanitizeDesign(loadBalancing, { small: 4, medium: 0, big: 0, lb: true })).toEqual(start)
+    expect(sanitizeDesign(loadBalancing, { small: 4, medium: 0, big: 0, lb: true, rule: 'least' })).toEqual({ small: 4, medium: 0, big: 0, lb: true, rule: 'least' })
     expect(initialLessonState(loadBalancing, { design: { small: NaN } as never }).design).toEqual(start)
   })
 

@@ -25,7 +25,7 @@ describe('keyboard only', () => {
     await userEvent.keyboard('{Enter}{Enter}{Enter}')
     await tabTo('Load balancer on')
     await userEvent.keyboard('{Enter}')
-    expect(screen.getByText('$450 / $500 per month')).toBeInTheDocument()
+    expect(screen.getByText('$450 / $700 per month')).toBeInTheDocument()
     const selected = screen.getAllByRole('tab').filter(t => t.getAttribute('aria-selected') === 'true')
     expect(selected).toHaveLength(1)
   })

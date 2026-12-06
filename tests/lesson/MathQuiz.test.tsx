@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { LessonPage } from '../../src/lesson/LessonPage'
 import { loadBalancing } from '../../src/lessons/load-balancing'
 
-const built = { small: 4, big: 0, lb: true, rule: 'rr' }
+const built = { small: 4, medium: 0, big: 0, lb: true, rule: 'rr' }
 
 async function openMath() {
   render(<LessonPage lesson={loadBalancing} saved={{ design: built }} />)
