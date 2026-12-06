@@ -4,12 +4,14 @@ import { designCost } from './designs'
 import { fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 200
+const BUDGET = 500
 const BASE_CAP = 2000
 const EXTRA = { capacity: 1000, price: 200 }
 const LIMITS: Record<string, { label: string; value: number }> = {
   strict: { label: 'Strict · 4 req/s', value: 4 },
+  tight: { label: 'Tight · 7 req/s', value: 7 },
   balanced: { label: 'Balanced · 10 req/s', value: 10 },
+  relaxed: { label: 'Relaxed · 25 req/s', value: 25 },
   loose: { label: 'Loose · 40 req/s', value: 40 },
 }
 
@@ -189,6 +191,7 @@ export const rateLimiting: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 5,
+    best: { limiter: true, limit: 'balanced', extra: 0 },
     hint: (d, failedAt) => {
       const c = hidden[failedAt], l = limitOf(d), per = c.perShopper ?? 3
       if (c.bots && l == null)
@@ -219,7 +222,7 @@ export const rateLimiting: Lesson = {
     scenario: (
       <>
         🛒 Shoppers send up to <b>6 req/s</b> each in a sale · swarm: <b>80 bots × 30 req/s</b> + <b>600 req/s</b> of shoppers · servers handle{' '}
-        <b>2,000 req/s</b> · limits on offer: <b>4, 10, 40</b>.
+        <b>2,000 req/s</b> · extra servers: <b>+1,000 req/s for $200</b> · limits on offer: <b>4, 7, 10, 25, 40</b>.
       </>
     ),
     rows: [
@@ -241,7 +244,7 @@ export const rateLimiting: Lesson = {
       },
       {
         id: 'cost', label: 'Monthly cost', formula: 'rate limiter', unit: '$', answer: 50, accept: v => v === 50,
-        hint: () => 'Just the $50 rate limiter: no extra servers needed.', note: 'Within the $200 budget ✓',
+        hint: () => 'Just the $50 rate limiter: no extra servers needed.', note: 'The cheapest design that passes. A looser limit works too if you pay for extra servers to absorb the bots ✓',
       },
     ],
     plan: { limiter: true, limit: 'balanced', extra: 0 },

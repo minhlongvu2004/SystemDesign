@@ -22,7 +22,10 @@ export function passingDesigns(L: Lesson): { x: Design; t: number }[] {
 export function checkOneCheapest(L: Lesson, opts: { minPassing?: number; minGap?: number } = {}): void {
   const ok = passingDesigns(L)
   expect(ok.length).toBeGreaterThanOrEqual(opts.minPassing ?? 3)
-  expect(ok[0].x).toEqual(L.submit.best)
+  // the lesson's best design must cost as little as anything that passes (designs can tie when options are priced alike)
+  const best = ok.find(e => JSON.stringify(e.x) === JSON.stringify(L.submit.best))
+  expect(best, 'the best design must pass').toBeDefined()
+  expect(best!.t).toBe(ok[0].t)
   expect(L.math.plan).toEqual(L.submit.best)
-  expect(ok[1].t - ok[0].t).toBeGreaterThanOrEqual(opts.minGap ?? 1)
+  expect(ok.find(e => e.t > ok[0].t)!.t - ok[0].t).toBeGreaterThanOrEqual(opts.minGap ?? 1)
 }
