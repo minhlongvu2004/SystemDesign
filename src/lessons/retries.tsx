@@ -1,9 +1,13 @@
 import type { NodeSpec, Topology } from '../sim/types'
 import type { TrafficCase } from '../sim/runner'
+import { designCost } from './designs'
 import { fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
 const CAP = 2000
+const EXTRA_CAP = 1000
+const EXTRA_PRICE = 100
+const BUDGET = 300
 const TIMEOUT_S = 0.45
 type Policy = 'none' | 'instant' | 'backoff' | 'budget'
 const POLICIES: Record<Policy, { label: string; retry?: NonNullable<NodeSpec['retry']> }> = {
@@ -15,19 +19,20 @@ const POLICIES: Record<Policy, { label: string; retry?: NonNullable<NodeSpec['re
 
 const parts: PartDef[] = [
   { type: 'choice', id: 'policy', label: 'When a request fails, the app should', options: (Object.keys(POLICIES) as Policy[]).map(value => ({ value, label: POLICIES[value].label })) },
+  { type: 'count', id: 'extra', icon: '🖥', label: 'Extra server', spec: `$${EXTRA_PRICE}/mo · +${fmt(EXTRA_CAP)} req/s`, price: EXTRA_PRICE, max: 3 },
 ]
 
 /** Shoppers' app (with a retry rule and a timeout) → the checkout server. */
-function shop(policy: Policy): Topology {
+function shop(policy: Policy, cap = CAP): Topology {
   return {
     colX: [120, 460],
     nodes: [
       { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers’ app', to: ['srv'], retry: POLICIES[policy].retry, timeoutS: TIMEOUT_S },
-      { id: 'srv', kind: 'server', col: 1, label: 'Checkout server', capacity: CAP, color: '#3b82f6' },
+      { id: 'srv', kind: 'server', col: 1, label: 'Checkout server', capacity: cap, color: '#3b82f6' },
     ],
   }
 }
-const topology = (d: Design) => shop(d.policy as Policy)
+const topology = (d: Design) => shop(d.policy as Policy, CAP + Number(d.extra ?? 0) * EXTRA_CAP)
 
 const steady = (v: number) => (t: number) => Math.min(v, v * t)
 const hidden: TrafficCase[] = [
@@ -158,16 +163,16 @@ export const retries: Lesson = {
         <b>The job.</b> The checkout server handles about <b>{fmt(CAP)} req/s</b>; normal traffic is 1,000–1,400. It sometimes blinks off for a
         moment, and traffic sometimes spikes far past its limit.
         <br />
-        Choose how the app handles a failed request. Keep failures under <b>2%</b>, and make sure the shop <b>recovers</b> after a spike. No new
-        hardware this month.
+        Choose how the app handles a failed request, and whether to rent extra servers. Keep failures under <b>2%</b>, make sure the shop{' '}
+        <b>recovers</b> after a spike, and stay within <b>${BUDGET}/month</b>.
       </>
     ),
-    budget: 0,
+    budget: BUDGET,
     parts,
-    start: { policy: 'instant' },
+    start: { policy: 'instant', extra: 0 },
     topology,
     isEmpty: () => false,
-    describe: d => POLICIES[d.policy as Policy].label,
+    describe: d => `${POLICIES[d.policy as Policy].label}${Number(d.extra) ? ` · ${d.extra} extra server${Number(d.extra) === 1 ? '' : 's'}` : ''} · $${designCost(parts, d)}/mo`,
     practice: { min: 100, max: 500, step: 100, start: 300, note: 'Your load-testing tool only goes up to 500 req/s.' },
     examples: steadyExamples([200, 300, 500]),
   },
@@ -176,6 +181,7 @@ export const retries: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 12,
+    best: { policy: 'budget', extra: 0 },
     hint: d => {
       const p = d.policy as Policy
       if (p === 'none')
@@ -222,9 +228,13 @@ export const retries: Lesson = {
         id: 'worst', label: 'Worst load with the budget', formula: '1,000 + 500', unit: 'req/s', answer: 1500, accept: v => v === 1500,
         hint: () => 'Normal traffic plus the most retries allowed.', note: 'Under 2,000, so the server can always catch up ✓',
       },
+      {
+        id: 'hardware', label: 'Cost of carrying a 4,000 req/s storm with servers instead', formula: '(4,000 − 2,000) ÷ 1,000 extra servers × $100', unit: '$', answer: 200, accept: v => v === 200,
+        hint: () => 'You need 2,000 more req/s: two extra servers at $100.', note: 'And you pay it every month, forever. The retry budget costs $0: the cheapest design that passes ✓',
+      },
     ],
-    plan: { policy: 'budget' },
-    planText: 'Retry with backoff + jitter, within a 50% retry budget.',
+    plan: { policy: 'budget', extra: 0 },
+    planText: 'Retry with backoff + jitter, within a 50% retry budget, no extra servers: $0/mo.',
   },
 
   quiz: [

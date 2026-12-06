@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { retries as L } from '../../src/lessons/retries'
-import { affordableDesigns, grade } from './fairness'
+import { grade } from './fairness'
+import { checkOneCheapest, passingDesigns } from './cheapest'
 import { checkLessonShape } from './lesson-shape'
 
-const d = (policy: 'none' | 'instant' | 'backoff' | 'budget') => ({ policy })
+const d = (policy: 'none' | 'instant' | 'backoff' | 'budget', extra = 0) => ({ policy, extra })
 const hintFor = (x: ReturnType<typeof d>) => {
   const r = grade(L, x)
   expect(r.accepted).toBe(false)
@@ -13,11 +14,18 @@ const hintFor = (x: ReturnType<typeof d>) => {
 
 describe('lesson 12: retries', () => {
   it('has a complete lesson shape', () => checkLessonShape(L))
-  it('accepts only backoff with a retry budget', () => {
-    expect(affordableDesigns(L).filter(x => grade(L, x).accepted)).toEqual([d('budget')])
+  it('lets many designs pass, and the free retry budget is the cheapest ($0)', () => {
+    checkOneCheapest(L, { minPassing: 8, minGap: 100 })
+    const ok = passingDesigns(L)
+    expect(ok[0].t).toBe(0)
+    expect(ok.filter(e => e.t === 0)).toHaveLength(1)
+    // renting servers also works, for a monthly fee, with any retry rule that retries at all
+    expect(ok.some(e => e.x.policy === 'instant' && e.x.extra === 1)).toBe(true)
+    expect(ok.some(e => e.x.policy === 'none')).toBe(false)
   })
-  it('fails no retries on the hiccup', () => {
+  it('fails no retries on the hiccup, even with extra servers', () => {
     expect(grade(L, d('none')).failedAt).toBe(1)
+    expect(grade(L, d('none', 3)).failedAt).toBe(1)
     expect(hintFor(d('none'))).toContain('nobody tried again')
   })
   it('fails instant retries on the spike', () => {
@@ -33,7 +41,7 @@ describe('lesson 12: retries', () => {
       expect(grade(L, d('budget'), seed).accepted).toBe(true)
       expect(grade(L, d('none'), seed).accepted).toBe(false)
       expect(grade(L, d('backoff'), seed).accepted).toBe(false)
+      expect(grade(L, d('instant', 2), seed).accepted).toBe(true)
     }
   })
-  it('worksheet plan is the accepted design', () => expect(L.math.plan).toEqual(d('budget')))
 })
