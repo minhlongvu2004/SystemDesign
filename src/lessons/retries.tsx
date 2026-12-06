@@ -64,8 +64,8 @@ export const retries: Lesson = {
     ),
     brokenText: (
       <>
-        💥 <b>It stays broken even after traffic drops.</b> Each slow request times out and comes straight back, so the server spends its time on
-        requests whose shoppers already gave up. Amber dots are retries.
+        💥 <b>Overloaded.</b> Now <b>drag the traffic back down to 1,000</b> and watch: it doesn’t recover. Each slow request times out and comes
+        straight back, so the server spends its time on requests whose shoppers already gave up. Amber dots are retries.
         <br />
         <br />
         This is a <b>retry storm</b>. Retrying isn’t wrong, but how you retry matters.
@@ -118,8 +118,9 @@ export const retries: Lesson = {
       title: 'When backoff isn’t enough',
       text: (
         <>
-          After a big overload, thousands of requests have timed out. With backoff they come back later, but they <b>all</b> still come back, up to
-          3 times each. The server is fed more retries than it can clear, and it never catches up.
+          At a calm 1,000 req/s, backoff looks perfect, as it does here. The trouble comes after a <b>big</b> overload: thousands of requests have
+          timed out, and with backoff they come back later, but they <b>all</b> still come back, up to 3 times each. The server is fed more retries
+          than it can clear and never catches up. You saw that storm in the Problem; the hidden tests include one.
         </>
       ),
       topology: shop('backoff'),

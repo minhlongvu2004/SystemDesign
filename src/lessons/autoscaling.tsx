@@ -56,7 +56,7 @@ export const autoscaling: Lesson = {
   order: 11,
   kicker: 'LESSON 11 // GOING FURTHER',
   title: 'Autoscaling',
-  lede: 'Rent servers when the shop is busy, give them back when it’s quiet.',
+  lede: 'Rent extra servers the moment the shop gets busy.',
   command: './learn autoscaling',
   times: ['~1 min', '~3 min', '~3 min', '~3 min', '~3 min', '~2 min'],
 
@@ -145,7 +145,8 @@ export const autoscaling: Lesson = {
       title: 'Recap',
       text: (
         <>
-          An <b>autoscaler</b> adds servers when they get busy, and removes them when it’s quiet, so you pay for what you use. New servers take
+          An <b>autoscaler</b> adds servers when they get busy (and, in real life, removes them later when it’s quiet, so you pay for what you
+          use; this simulation only shows the adding). New servers take
           time to start, so keep <b>headroom</b>: add servers early and keep enough <b>always-on</b> servers for normal traffic.
         </>
       ),
