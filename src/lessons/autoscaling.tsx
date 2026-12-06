@@ -137,7 +137,7 @@ export const autoscaling: Lesson = {
       title: 'Headroom',
       text: (
         <>
-          With a <b>90%</b> rule, servers run nearly full before help is called. A sudden jump hits before the new servers are ready, and requests
+          With an <b>85%</b> rule, servers run nearly full before help is called. A sudden jump hits before the new servers are ready, and requests
           fail. A lower rule keeps <b>headroom</b>: spare room in the running servers to absorb a jump while more start.
         </>
       ),

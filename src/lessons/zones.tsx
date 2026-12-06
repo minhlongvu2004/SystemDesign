@@ -95,7 +95,7 @@ export const zones: Lesson = {
       text: (
         <>
           When Zone A goes dark, the health check notices in about 1.6 seconds and sends shoppers to the standby in <b>Zone B</b>. Replies stay
-          fast, because Zone B is just across town.
+          fast, because Zone B is just across town. The standby also has to be <b>big enough</b>: after the switch it carries everything Zone A was carrying, even at the busiest moment.
         </>
       ),
       topology: shop('zoneB'),
@@ -107,7 +107,7 @@ export const zones: Lesson = {
       title: 'Regions',
       text: (
         <>
-          A <b>region</b> is a different city, often a different continent. A standby overseas is cheaper here and survives even a disaster that
+          A <b>region</b> is a different city, often a different continent. A standby overseas costs a little less here and survives even a disaster that
           takes out a whole city. But every request now crosses an ocean: replies jump to about <b>300 ms</b>.
         </>
       ),

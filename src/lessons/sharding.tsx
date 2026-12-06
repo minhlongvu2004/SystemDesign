@@ -139,7 +139,7 @@ export const sharding: Lesson = {
       text: (
         <>
           Split by <b>customer ID</b>, run through a <b>hash</b> (a formula that turns an ID into a scrambled number), and customers spread evenly
-          across shards. Even then, one huge customer can make their shard hot, so watch your biggest users.
+          across shards. Even then, one huge customer can make their shard hot, so watch your biggest users. A key that looks fair can still be lopsided: surnames starting with S, M or C are far more common than Q or X, so splitting by <b>surname initial</b> makes some shards busier than others. (Buying bigger databases is the other way out, but it has a ceiling and often costs more than one more shard.)
         </>
       ),
       topology: shop(3, 'id'),
