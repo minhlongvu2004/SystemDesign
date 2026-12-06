@@ -8,14 +8,18 @@ const BUDGET = 300
 const MAX_MS = 150
 const CAP = 4000
 const STANDBYS = {
-  zoneB: { name: 'Standby in Zone B (same city)', short: 'Zone B', netMs: 25, price: 250 },
-  farRegion: { name: 'Standby in another region (overseas)', short: 'Overseas', netMs: 220, price: 150 },
+  zoneBSmall: { name: 'Small standby in Zone B (same city)', short: 'Zone B (small)', netMs: 25, price: 140, cap: 2000 },
+  zoneBMid: { name: 'Medium standby in Zone B (same city)', short: 'Zone B (medium)', netMs: 25, price: 210, cap: 3500 },
+  zoneC: { name: 'Medium standby in Zone C (same city)', short: 'Zone C', netMs: 35, price: 225, cap: 3500 },
+  zoneB: { name: 'Full-size standby in Zone B (same city)', short: 'Zone B', netMs: 25, price: 250, cap: 4000 },
+  nearRegion: { name: 'Full-size standby in the next region (neighbouring state)', short: 'Next region', netMs: 120, price: 170, cap: 4000 },
+  farRegion: { name: 'Full-size standby in another region (overseas)', short: 'Overseas', netMs: 220, price: 150, cap: 4000 },
 } as const
 type StandbyId = keyof typeof STANDBYS
 const IDS = Object.keys(STANDBYS) as StandbyId[]
 
 const parts: PartDef[] = IDS.map(id => ({
-  type: 'count' as const, id, icon: '🏢', label: STANDBYS[id].name, spec: `$${STANDBYS[id].price}/mo · ${STANDBYS[id].netMs} ms from shoppers`, price: STANDBYS[id].price, max: 1,
+  type: 'count' as const, id, icon: '🏢', label: STANDBYS[id].name, spec: `$${STANDBYS[id].price}/mo · ~${fmt(STANDBYS[id].cap)} req/s · ${STANDBYS[id].netMs} ms from shoppers`, price: STANDBYS[id].price, max: 1,
 }))
 
 const standbyOf = (d: Design): StandbyId | undefined => IDS.find(id => Number(d[id]) > 0)
@@ -24,7 +28,7 @@ const standbyOf = (d: Design): StandbyId | undefined => IDS.find(id => Number(d[
 function shop(standby?: StandbyId): Topology {
   const main: NodeSpec = { id: 'main', kind: 'server', col: 1, label: 'Main · Zone A', capacity: CAP, color: '#3b82f6', netMs: 20, y: standby ? 135 : undefined }
   const nodes: NodeSpec[] = [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: standby ? ['main', 'standby'] : ['main'] }, main]
-  if (standby) nodes.push({ id: 'standby', kind: 'server', col: 1, label: `Standby · ${STANDBYS[standby].short}`, capacity: CAP, color: '#14b8a6', netMs: STANDBYS[standby].netMs, y: 290 })
+  if (standby) nodes.push({ id: 'standby', kind: 'server', col: 1, label: `Standby · ${STANDBYS[standby].short}`, capacity: STANDBYS[standby].cap, color: '#14b8a6', netMs: STANDBYS[standby].netMs, y: 290 })
   return { colX: [130, 470], nodes }
 }
 const topology = (d: Design) => shop(standbyOf(d))
@@ -162,7 +166,7 @@ export const zones: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { zoneB: 0, farRegion: 0 },
+    start: { zoneBSmall: 0, zoneBMid: 0, zoneC: 0, zoneB: 0, nearRegion: 0, farRegion: 0 },
     group: { parts: IDS, max: 1 },
     topology,
     isEmpty: () => false,
@@ -179,9 +183,17 @@ export const zones: Lesson = {
     maxFailPct: 0.02,
     maxMs: MAX_MS,
     seed: 14,
-    hint: (d, _failedAt, r) => {
+    best: { zoneBSmall: 0, zoneBMid: 1, zoneC: 0, zoneB: 0, nearRegion: 0, farRegion: 0 },
+    hint: (d, failedAt, r) => {
       const s = standbyOf(d)
       if (!s) return <>When Zone A lost power there was nowhere else to send shoppers, so every request failed.</>
+      if (r.failPct >= 0.02)
+        return (
+          <>
+            After the power cut all traffic went to the standby, which handles about <b>{fmt(STANDBYS[s].cap)} req/s</b>. This case sends{' '}
+            <b>{fmt(hidden[failedAt].need)}</b>, so the rest was dropped.
+          </>
+        )
       return (
         <>
           Shoppers were moved to the {STANDBYS[s].short} standby, and nothing failed, but replies averaged about <b>{fmt(r.ms ?? 0)} ms</b>; the
@@ -196,7 +208,8 @@ export const zones: Lesson = {
     scenario: (
       <>
         🏢 Every reply has <b>40 ms</b> of basic network time plus about <b>15 ms</b> of work · Zone A adds <b>20 ms</b> · Zone B adds{' '}
-        <b>25 ms</b> ($250) · overseas adds <b>220 ms</b> ($150) · promise: under <b>{MAX_MS} ms</b> · budget <b>${BUDGET}/mo</b>.
+        <b>25 ms</b> (<b>$140</b> for 2,000 req/s, <b>$210</b> for 3,500, <b>$250</b> for 4,000) · Zone C adds <b>35 ms</b> ($225, 3,500 req/s) · the next region adds <b>120 ms</b> ($170) · overseas adds <b>220 ms</b>{' '}
+        ($150) · promise: under <b>{MAX_MS} ms</b> · peak outage <b>2,400 req/s</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -213,12 +226,20 @@ export const zones: Lesson = {
         hint: () => 'Same sum with the overseas 220 ms.', note: 'Over 150 ✗',
       },
       {
-        id: 'cost', label: 'Monthly cost', formula: 'the Zone B standby', unit: '$', answer: 250, accept: v => v === 250,
-        hint: () => 'The Zone B standby costs $250.', note: 'Within the $300 budget ✓',
+        id: 'near', label: 'After failing over to the next region', formula: '40 + 15 + 120', unit: 'ms', answer: 175, accept: v => v >= 170 && v <= 180,
+        hint: () => 'Same sum with the next region’s 120 ms.', note: 'Over 150 ✗: only the same city works',
+      },
+      {
+        id: 'cap', label: 'Capacity the standby needs at the peak outage', formula: 'the peak that Zone A was carrying', unit: 'req/s', answer: 2400, accept: v => v >= 2400 && v <= 2700,
+        hint: () => 'The power cut at peak moves all 2,400 req/s to the standby.', note: 'The 2,000 standby is too small ✗; 3,500 covers it with room to spare ✓',
+      },
+      {
+        id: 'cost', label: 'Monthly cost', formula: 'the cheapest same-city standby of 3,500 req/s or more', unit: '$', answer: 210, accept: v => v === 210,
+        hint: () => 'Zone B at 3,500 req/s is $210; Zone C is $225; the full-size one is $250.', note: 'The cheapest design that passes ✓',
       },
     ],
-    plan: { zoneB: 1, farRegion: 0 },
-    planText: 'A standby server in Zone B, $250/mo.',
+    plan: { zoneBSmall: 0, zoneBMid: 1, zoneC: 0, zoneB: 0, nearRegion: 0, farRegion: 0 },
+    planText: 'A medium (3,500 req/s) standby in Zone B, $210/mo: same city, and big enough for the peak.',
   },
 
   quiz: [
