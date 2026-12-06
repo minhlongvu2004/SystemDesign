@@ -8,8 +8,8 @@ import type { Design, Lesson, PartDef } from './types'
 const BUDGET = 450
 const CAP = 1000
 const PRICE = 80
-const MID = { cap: 2000, price: 170 }
-const BIG = { cap: 3000, price: 230 }
+const MID = { cap: 2000, price: 180 }
+const BIG = { cap: 3000, price: 250 }
 
 const parts: PartDef[] = [
   { type: 'count', id: 'servers', icon: '🖥', label: 'Small server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s`, price: PRICE, max: 4 },
@@ -151,7 +151,7 @@ export const estimation: Lesson = {
     task: (
       <>
         <b>The job.</b> Launch week: <b>2 million users a day</b>, about 10 requests each, peaking around <b>10×</b> the average, with wobbles.
-        Each server handles about <b>{fmt(CAP)} req/s</b>.
+        A small server handles about <b>{fmt(CAP)} req/s</b>; medium and big ones handle <b>{fmt(MID.cap)}</b> and <b>{fmt(BIG.cap)}</b>.
         <br />
         Keep failed requests under <b>2%</b>, within <b>${BUDGET}/month</b>.
       </>
@@ -175,7 +175,7 @@ export const estimation: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 13,
-    best: { servers: 0, mid: 0, big: 1 },
+    best: { servers: 3, mid: 0, big: 0 },
     hint: (d, failedAt) => {
       const c = hidden[failedAt], caps = capsOf(d), n = caps.length, total = caps.reduce((a, x) => a + x, 0)
       return (
@@ -222,12 +222,12 @@ export const estimation: Lesson = {
         hint: () => 'Three small servers at $80 each.',
       },
       {
-        id: 'big', label: 'Cost as one big server (3,000 req/s)', formula: 'the big server’s price', unit: '$', answer: 230, accept: v => v === 230,
-        hint: () => 'One big server handles all 3,000 for $230.', note: 'The cheapest way to buy 3,000 req/s ✓ (medium + small is $250)',
+        id: 'big', label: 'Cost as one big server (3,000 req/s)', formula: 'the big server’s price', unit: '$', answer: 250, accept: v => v === 250,
+        hint: () => 'One big server handles all 3,000 for $250.', note: 'More than 3 small servers ($240): bigger boxes cost a little more per req/s ✗ (medium + small is $260)',
       },
     ],
-    plan: { servers: 0, mid: 0, big: 1 },
-    planText: 'One big server (3,000 req/s) behind the load balancer, $230/mo: the cheapest way to buy 3,000 req/s.',
+    plan: { servers: 3, mid: 0, big: 0 },
+    planText: '3 small servers behind a load balancer, $240/mo: the cheapest way to buy 3,000 req/s.',
   },
 
   quiz: [

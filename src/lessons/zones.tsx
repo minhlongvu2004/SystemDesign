@@ -158,7 +158,7 @@ export const zones: Lesson = {
   build: {
     task: (
       <>
-        <b>The job.</b> Up to <b>2,400 req/s</b> with wobbles. Zone A may lose power at any time. Each server handles about <b>{fmt(CAP)}</b>.
+        <b>The job.</b> Up to <b>2,400 req/s</b> with wobbles. Zone A may lose power at any time. The main server handles about <b>{fmt(CAP)}</b>; standbys come in several sizes.
         <br />
         Keep failed requests under <b>2%</b> <b>and</b> average replies under <b>{MAX_MS} ms</b>, including after an outage, within{' '}
         <b>${BUDGET}/month</b> for the standby.

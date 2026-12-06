@@ -265,7 +265,7 @@ export const loadBalancing: Lesson = {
         hint: () => '4 × $100, plus $50 for the load balancer.', note: 'The cheapest design that survives the crash. More servers pass too, but cost more ✓',
       },
     ],
-    plan: { small: 4, medium: 0, big: 0, lb: true, rule: 'rr' },
+    plan: { small: 4, medium: 0, big: 0, lb: true },
     planText: '4 small servers + a load balancer, $450/mo.',
   },
 

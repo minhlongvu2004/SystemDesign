@@ -27,6 +27,7 @@ export function checkOneCheapest(L: Lesson, opts: { minPassing?: number; minGap?
   const best = ok.find(e => sameDesign(e.x, L.submit.best!))
   expect(best, 'the best design must pass').toBeDefined()
   expect(best!.t).toBe(ok[0].t)
-  expect(L.math.plan).toEqual(L.submit.best)
+  // the plan may leave out choices that don't change the cost (such as a balancing rule), but never disagree with the best design
+  for (const [k, v] of Object.entries(L.math.plan)) expect(L.submit.best![k], `plan.${k}`).toBe(v)
   expect(ok.find(e => e.t > ok[0].t)!.t - ok[0].t).toBeGreaterThanOrEqual(opts.minGap ?? 1)
 }

@@ -15,10 +15,12 @@ const hintFor = (x: ReturnType<typeof d>) => {
 describe('lesson 5: rate limiting', () => {
   it('has a complete lesson shape', () => checkLessonShape(L))
   it('lets many designs pass; a limiter alone ($50) is the cheapest, and looser limits only pass with extra servers', () => {
-    checkOneCheapest(L, { minPassing: 8, minGap: 100 })
+    checkOneCheapest(L, { minPassing: 7, minGap: 100 })
     const ok = passingDesigns(L)
     expect(ok[0].t).toBe(50)
-    expect(ok.filter(e => e.t === 50).every(e => e.x.limiter === true && e.x.extra === 0)).toBe(true)
+    // exactly one design costs $50: the balanced limit. The tight 5 req/s limit is below what a shopper sends in the flash sale
+    expect(ok.filter(e => e.t === 50).map(e => e.x)).toEqual([d(true, 'balanced')])
+    expect(grade(L, d(true, 'tight')).accepted).toBe(false)
     expect(ok.some(e => e.x.limit === 'loose' && e.x.extra === 1)).toBe(true)
     expect(ok.some(e => e.x.limit === 'loose' && e.x.extra === 0)).toBe(false)
   })
@@ -32,6 +34,7 @@ describe('lesson 5: rate limiting', () => {
       expect(grade(L, d(true, 'loose'), seed).accepted).toBe(false)
       expect(grade(L, d(true, 'relaxed'), seed).accepted).toBe(false)
       expect(grade(L, d(true, 'strict'), seed).accepted).toBe(false)
+      expect(grade(L, d(true, 'tight'), seed).accepted).toBe(false)
     }
   })
 })

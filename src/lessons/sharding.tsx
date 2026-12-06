@@ -162,7 +162,7 @@ export const sharding: Lesson = {
     task: (
       <>
         <b>The job.</b> Up to <b>2,400 orders/s</b> for long stretches, plus sales that wobble higher. Each database handles about{' '}
-        <b>{fmt(SHARD_CAP)}</b>.
+        <b>{fmt(SHARD_CAP)}</b>, or <b>{fmt(BIG_SHARD_CAP)}</b> after the upgrade.
         <br />
         Keep failed orders under <b>2%</b>, within <b>${BUDGET}/month</b> for extra shards.
       </>

@@ -15,11 +15,11 @@ const hintFor = (x: Design) => {
 
 describe('lesson 13: estimation', () => {
   it('has a complete lesson shape', () => checkLessonShape(L))
-  it('lets many designs pass, and one big server ($230) is the cheapest, just ahead of 3 small ($240)', () => {
+  it('lets many designs pass, and 3 small servers ($240) are the cheapest, just ahead of one big server ($250)', () => {
     checkOneCheapest(L, { minPassing: 8, minGap: 5 })
     const ok = passingDesigns(L)
-    expect(ok[0].t).toBe(230)
-    expect(ok.map(e => e.t)).toContain(240)
+    expect(ok[0].t).toBe(240)
+    expect(ok.map(e => e.t)).toContain(250)
   })
   it('fails 1 server with a capacity hint', () => expect(hintFor(d(1))).toContain('handles about'))
   it('fails capacity just short of the peak, mentioning the average trap', () => {

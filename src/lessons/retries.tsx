@@ -229,8 +229,8 @@ export const retries: Lesson = {
         hint: () => 'Normal traffic plus the most retries allowed.', note: 'Under 2,000, so the server can always catch up ✓',
       },
       {
-        id: 'hardware', label: 'Cost of carrying a 4,000 req/s storm with servers instead', formula: '(4,000 − 2,000) ÷ 1,000 extra servers × $100', unit: '$', answer: 200, accept: v => v === 200,
-        hint: () => 'You need 2,000 more req/s: two extra servers at $100.', note: 'And you pay it every month, forever. The retry budget costs $0: the cheapest design that passes ✓',
+        id: 'hardware', label: 'Cost of carrying the worst-case 4,000 req/s storm with servers instead', formula: '(4,000 − 2,000) ÷ 1,000 extra servers × $100', unit: '$', answer: 200, accept: v => v === 200,
+        hint: () => 'You need 2,000 more req/s: two extra servers at $100.', note: 'The sim may pass with fewer, but you pay for them every month. The retry budget costs $0: the cheapest design that passes ✓',
       },
     ],
     plan: { policy: 'budget', extra: 0 },
