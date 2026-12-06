@@ -14,6 +14,8 @@ export interface LessonState {
   ws: Record<string, { raw: string; ok: boolean }>
   quiz: { i: number; picked: Record<number, number>; finished: boolean }
   partsDone: boolean[]
+  /** Build asked Submit to start a run as soon as it opens */
+  submitRequested: boolean
 }
 
 export type LessonAction =
@@ -32,6 +34,8 @@ export type LessonAction =
   | { type: 'quizNext'; total: number }
   | { type: 'quizRetry'; wrong: number[] }
   | { type: 'completePart'; part: number }
+  | { type: 'requestSubmit' }
+  | { type: 'submitStarted' }
 
 export function initialLessonState(lesson: Lesson, saved?: { design?: Design; parts?: boolean[]; stage?: number }): LessonState {
   return {
@@ -46,6 +50,7 @@ export function initialLessonState(lesson: Lesson, saved?: { design?: Design; pa
     ws: {},
     quiz: { i: 0, picked: {}, finished: false },
     partsDone: saved?.parts ?? [false, false, false, false, false, false],
+    submitRequested: false,
   }
 }
 
@@ -53,7 +58,7 @@ export function lessonReducer(s: LessonState, a: LessonAction): LessonState {
   switch (a.type) {
     case 'go': return { ...s, stage: a.stage }
     case 'learnTo': return { ...s, learnStep: a.step }
-    case 'setDesign': return { ...s, design: a.design, exResults: null }
+    case 'setDesign': return { ...s, design: a.design, exResults: null, lastSubmit: null }
     case 'setPractice': return { ...s, practice: a.value }
     case 'setProblemTraffic': return { ...s, problemTraffic: a.value }
     case 'markBroken': return { ...s, problemBroken: true }
@@ -76,6 +81,8 @@ export function lessonReducer(s: LessonState, a: LessonAction): LessonState {
       for (const i of a.wrong) delete picked[i]
       return { ...s, quiz: { i: a.wrong[0] ?? 0, picked, finished: a.wrong.length === 0 } }
     }
+    case 'requestSubmit': return { ...s, stage: 3, submitRequested: true, lastSubmit: null }
+    case 'submitStarted': return { ...s, submitRequested: false }
     case 'completePart': {
       if (s.partsDone[a.part]) return s
       const partsDone = [...s.partsDone]

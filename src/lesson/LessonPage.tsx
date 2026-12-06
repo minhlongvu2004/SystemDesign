@@ -5,6 +5,8 @@ import { useSimulation } from './useSimulation'
 import { SimPanel } from './SimPanel'
 import { ProblemStage } from './stages/ProblemStage'
 import { LearnStage } from './stages/LearnStage'
+import { BuildStage } from './stages/BuildStage'
+import { SubmitStage } from './stages/SubmitStage'
 import type { StageProps } from './stages/types'
 
 export const TAB_NAMES = ['The problem', 'Learn', 'Build', 'Submit', 'The math', 'Quick check']
@@ -44,10 +46,15 @@ export function LessonPage(props: LessonPageProps) {
     go(Math.min(5, state.stage + 1))
   }, [dispatch, go, props, state.stage])
 
-  const stageProps: StageProps = { lesson, state, dispatch, sim, next }
+  const stageProps: StageProps = {
+    lesson, state, dispatch, sim, next, go,
+    onAccepted: props.onAccepted, onDesignChange: props.onDesignChange, onQuizScore: props.onQuizScore,
+  }
   let side: ReactNode = <p className="muted">This part is coming next.</p>
   if (state.stage === 0) side = <ProblemStage {...stageProps} />
   else if (state.stage === 1) side = <LearnStage {...stageProps} />
+  else if (state.stage === 2) side = <BuildStage {...stageProps} />
+  else if (state.stage === 3) side = <SubmitStage {...stageProps} />
 
   return (
     <>
