@@ -144,3 +144,20 @@ describe('drawWorld with a far-away part', () => {
     expect(texts(ctx)).toContain('🌍 +250 ms')
   })
 })
+
+describe('drawWorld with a separate path for writes', () => {
+  it('draws and labels the writes link, and the primary is not marked unrouted', () => {
+    const w = createWorld({ colX: [70, 230, 430, 640], nodes: [
+      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'], writeShare: 0.1 },
+      { id: 'web', kind: 'server', col: 1, label: 'Web server', capacity: 5000, color: '#3b82f6', to: ['lb'], writeTo: 'db' },
+      { id: 'lb', kind: 'balancer', col: 2, label: 'Read balancer', rule: 'least', to: ['r0'] },
+      { id: 'db', kind: 'database', col: 3, label: 'Primary', capacity: 1000, color: '#8b5cf6' },
+      { id: 'r0', kind: 'database', col: 3, label: 'Replica 1', capacity: 800, color: '#a78bfa' },
+    ] }, 1)
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    const t = texts(ctx)
+    expect(t).toContain('writes')
+    expect(t).not.toContain('no route here')
+  })
+})

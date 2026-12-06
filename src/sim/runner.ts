@@ -18,6 +18,8 @@ export interface TrafficCase {
   bots?: { rate: number; clients: number }
   /** requests per second one real shopper sends in this case */
   perShopper?: number
+  /** share of requests that are writes in this case */
+  writeShare?: number
 }
 
 export interface CaseResult {
@@ -57,6 +59,7 @@ function freshWorld(o: RunOptions, i: number): World {
   const w = createWorld(o.topology, o.seed + i, c?.events)
   if (c?.bots) setBots(w, c.bots.rate, c.bots.clients)
   if (c?.perShopper) w.shopperPerClient = c.perShopper
+  if (c?.writeShare != null) w.writeShare = c.writeShare
   return w
 }
 

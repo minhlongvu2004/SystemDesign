@@ -22,11 +22,11 @@ export function nextHop(w: World, id: NodeId): NodeId | null {
 }
 
 /** Send a request dot from one node's right edge to another node's left edge. */
-export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper'): void {
+export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper', write = false): void {
   const a = w.pos[fromId], b = w.pos[toId]
   const from = { x: a.x + EDGE[w.specs[fromId].kind], y: a.y + jitterY }
   const to = { x: b.x - EDGE[w.specs[toId].kind], y: b.y }
-  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client })
+  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client, write })
 }
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */

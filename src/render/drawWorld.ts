@@ -26,7 +26,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
 
   const nodes = w.topology.nodes
   const servers = nodes.filter(n => n.kind === 'server')
-  const routed = new Set(nodes.flatMap(n => n.to ?? []))
+  const routed = new Set(nodes.flatMap(n => [...(n.to ?? []), ...(n.writeTo ? [n.writeTo] : [])]))
   drawLinks(ctx, w, nodes, routed)
   if (!servers.length) text(ctx, 'Add a server to get started', 620, H / 2, '13px Inter', FAINT_TEXT)
 
@@ -91,6 +91,13 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
         if (far >= 50) text(ctx, `🌍 +${far} ms`, (x0 + x1) / 2, (a.y + b.y) / 2 - 12, '600 11px Inter', FAINT_TEXT)
       }
     }
+  }
+  for (const n of nodes) {
+    if (!n.writeTo || !w.pos[n.writeTo]) continue
+    const a = w.pos[n.id], b = w.pos[n.writeTo]
+    const x0 = a.x + EDGE[n.kind] - 4, x1 = b.x - EDGE[w.specs[n.writeTo].kind]
+    line(ctx, LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.bezierCurveTo(x0 + 90, a.y, x1 - 90, b.y, x1, b.y) })
+    text(ctx, 'writes', (x0 + x1) / 2, (a.y + b.y) / 2 - 10, '600 11px Inter', FAINT_TEXT)
   }
   for (const n of nodes) {
     if (n.kind === 'server' && !routed.has(n.id)) text(ctx, 'no route here', w.pos[n.id].x - EDGE.server - 70, w.pos[n.id].y, '12px Inter', FAINT_TEXT)

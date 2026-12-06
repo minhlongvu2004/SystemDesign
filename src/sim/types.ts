@@ -30,6 +30,10 @@ export interface NodeSpec {
   limit?: number
   /** Queues: most jobs held, and how long (s) a job may wait before it's thrown away. */
   maxWait?: number
+  /** Shoppers: share of requests that change data (writes); the rest only read. */
+  writeShare?: number
+  /** Servers: where writes go (reads follow `to`). */
+  writeTo?: NodeId
   /** Extra network time (ms, there and back) to reach this part: how far away it is. */
   netMs?: number
   /** Fixed vertical position on the canvas (otherwise spread down the column). */
@@ -76,6 +80,8 @@ export interface Dot {
   acc?: number
   /** who sent it (default: a real shopper) */
   client?: Client
+  /** it changes data (a write), so it must reach the primary database */
+  write?: boolean
 }
 
 export interface FallingDot {
@@ -102,8 +108,8 @@ export interface ServerState {
   /** most dots that may wait in the queue */
   qmax: number
   /** waiting dots: when each joined the queue, and its time spent at earlier parts */
-  queue: { enq: number; acc: number; client: Client }[]
-  busy: { enq: number; end: number; acc: number; client: Client } | null
+  queue: { enq: number; acc: number; client: Client; write: boolean }[]
+  busy: { enq: number; end: number; acc: number; client: Client; write: boolean } | null
   freeAt: number
   /** dots travelling towards this server */
   inflight: number
@@ -184,6 +190,9 @@ export interface World {
   nextBotSpawn: number
   /** requests per second one real shopper sends */
   shopperPerClient: number
+  /** share of shopper requests that are writes, and the credit that spreads them evenly */
+  writeShare: number
+  writeCredit: number
   /** bot requests: never part of shopper stats or grading */
   botCounters: { served: number; dropped: number; blocked: number }
   /** background jobs taken from queues: finished, and thrown away for waiting too long */

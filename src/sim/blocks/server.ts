@@ -25,7 +25,7 @@ export const server: BlockBehavior = {
     if (dot.source && (w.specs[dot.source].kind === 'balancer' || w.specs[dot.source].kind === 'queue')) s.inflight = Math.max(0, s.inflight - 1)
     const client = dot.client ?? 'shopper'
     if (!s.alive || s.queue.length >= s.qmax) return recordDrop(w, dot.to, id, client)
-    s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client })
+    s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client, write: dot.write === true })
   },
 
   step: (w, id) => {
@@ -34,16 +34,17 @@ export const server: BlockBehavior = {
     for (let g = 0; g < 40; g++) {
       if (s.busy && w.now >= s.busy.end) {
         const total = s.busy.acc + w.now - s.busy.enq
-        const next = nextHop(w, id)
-        if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total, s.busy.client); s.lastServe = w.now }
+        const wt = w.specs[id].writeTo
+        const next = s.busy.write && wt && w.specs[wt] ? wt : nextHop(w, id)
+        if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total, s.busy.client, s.busy.write); s.lastServe = w.now }
         else if (w.specs[id].to?.length) recordDrop(w, w.pos[id], id, s.busy.client) // everything after it is down
         else recordServe(w, id, total, s.busy.client)
         s.freeAt = s.busy.end
         s.busy = null
       }
       if (!s.busy && s.queue.length) {
-        const { enq, acc, client } = s.queue.shift()!
-        s.busy = { enq, acc, client, end: Math.max(s.freeAt, enq) + s.service }
+        const { enq, acc, client, write } = s.queue.shift()!
+        s.busy = { enq, acc, client, write, end: Math.max(s.freeAt, enq) + s.service }
       } else break
     }
     s.util += ((s.busy ? 1 : 0) - s.util) * Math.min(1, STEP * 2.5)

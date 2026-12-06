@@ -22,6 +22,6 @@ export const cache: BlockBehavior = {
     }
     const next = nextHop(w, id)
     if (!next || !w.specs[next]) return recordDrop(w, dot.to, undefined, dot.client)
-    sendRequest(w, id, next, IN_COLOR, 0, acc, dot.client)
+    sendRequest(w, id, next, IN_COLOR, 0, acc, dot.client, dot.write)
   },
 }

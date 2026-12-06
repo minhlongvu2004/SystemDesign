@@ -18,6 +18,7 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
     traffic: 0, nextSpawn: Infinity, scheduled: [...scheduled].sort((a, b) => a.at - b.at),
     botTraffic: 0, botClients: 1, nextBotSpawn: Infinity,
     shopperPerClient: t.nodes.find(n => n.kind === 'shoppers')?.perClient ?? 3,
+    writeShare: t.nodes.find(n => n.kind === 'shoppers')?.writeShare ?? 0, writeCredit: 0,
     botCounters: { served: 0, dropped: 0, blocked: 0 },
     jobCounters: { done: 0, expired: 0 },
   }
@@ -80,7 +81,12 @@ function spawn(w: World): void {
   }
   if (!shop || !target || !w.specs[target]) return
   const color = w.specs[target].kind === 'server' ? (w.specs[target].color ?? IN_COLOR) : IN_COLOR
-  sendRequest(w, shop.id, target, color, (w.rng.next() - 0.5) * 18)
+  let write = false
+  if (w.writeShare > 0) {
+    w.writeCredit += w.writeShare
+    if (w.writeCredit >= 1 - 1e-9) { w.writeCredit -= 1; write = true }
+  }
+  sendRequest(w, shop.id, target, color, (w.rng.next() - 0.5) * 18, 0, 'shopper', write)
 }
 
 function spawnBot(w: World): void {
