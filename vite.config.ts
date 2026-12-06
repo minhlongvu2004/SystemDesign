@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   base: './',
   plugins: [react()],
+  // the project lives in a OneDrive folder, where file-change events are unreliable
+  server: { watch: { usePolling: true, interval: 300 } },
   test: {
     environment: 'jsdom',
     setupFiles: ['tests/setup.ts'],

@@ -4,10 +4,11 @@ import { loadBalancing } from './load-balancing'
 import { caching } from './caching'
 import { rateLimiting } from './rate-limiting'
 import { failover } from './failover'
+import { messageQueues } from './message-queues'
 import type { Lesson } from './types'
 
 /** Every playable lesson. Adding a lesson file here puts it on the home page. */
-export const LESSONS: Lesson[] = [firstServer, scalingUp, loadBalancing, caching, rateLimiting, failover].sort((a, b) => a.order - b.order)
+export const LESSONS: Lesson[] = [firstServer, scalingUp, loadBalancing, caching, rateLimiting, failover, messageQueues].sort((a, b) => a.order - b.order)
 
 export interface Section {
   id: string
@@ -23,4 +24,5 @@ export const SECTIONS: Section[] = [
     planned: [
     ],
   },
+  { id: 'going-further', title: 'Going further', planned: [] },
 ]
