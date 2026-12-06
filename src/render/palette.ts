@@ -7,7 +7,7 @@ export const LINK = '#d3dbe7'
 export const LINK_BAD = '#fecaca'
 export const DROP_DOT = '#ef4444'
 export const FAINT_TEXT = '#64748b'
-export const BANNER_TEXT = '#0089a6'
+export const BANNER_TEXT = '#00768e'
 export const HEADING_TEXT = '#1a2638'
 
 export const MOODS = [
@@ -24,7 +24,7 @@ export const SERVER_STATE = {
   busy: { fill: '#fff8e6', stroke: '#fcd58a', icon: '#d97706', text: '#78350f', bar: '#f59e0b', track: '#fdecc8' },
   hot: { fill: '#fff0f0', stroke: '#fca5a5', icon: '#dc2626', text: '#7f1d1d', bar: '#ef4444', track: '#fde0e0' },
   idle: { fill: '#f6f8fb', stroke: '#e2e8f0', icon: '#94a3b8', text: '#475569', bar: '#cbd5e1', track: '#e8edf3' },
-  dead: { fill: '#f1f3f6', stroke: '#cbd5e1', icon: '#94a3b8', text: '#64748b', bar: '#cbd5e1', track: '#e2e8f0' },
+  dead: { fill: '#f1f3f6', stroke: '#cbd5e1', icon: '#94a3b8', text: '#556477', bar: '#cbd5e1', track: '#e2e8f0' },
 } as const
 
 export const QUEUE = { empty: '#eef2f7', low: '#94a3b8', mid: '#f59e0b', high: '#ef4444' }

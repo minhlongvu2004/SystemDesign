@@ -96,7 +96,8 @@ a{color:var(--accent)}
 .card h3{margin:6px 0 4px;font-size:19px;color:var(--heading)}
 .card p{margin:0 0 10px;font-size:15px}
 .card .status{font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
-.card.soon{border-left-color:var(--line3);opacity:.6}
+.card.soon{border-left-color:var(--line3);background:var(--inset);color:var(--muted)}
+.card.soon h3{color:var(--muted)}
 .card.locked{border-left-color:var(--line3)}
 .card.locked .status{color:var(--muted3)}
 .section-title{font:600 12px 'JetBrains Mono',monospace;letter-spacing:.18em;color:var(--accent);text-transform:uppercase;margin:0}

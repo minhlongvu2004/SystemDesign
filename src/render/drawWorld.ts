@@ -69,7 +69,7 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
     }
   }
   for (const n of nodes) {
-    if (n.kind === 'server' && !routed.has(n.id)) text(ctx, 'no route here', w.pos[n.id].x - EDGE.server - 70, w.pos[n.id].y, '12px Inter', '#94a3b8')
+    if (n.kind === 'server' && !routed.has(n.id)) text(ctx, 'no route here', w.pos[n.id].x - EDGE.server - 70, w.pos[n.id].y, '12px Inter', FAINT_TEXT)
   }
 }
 
