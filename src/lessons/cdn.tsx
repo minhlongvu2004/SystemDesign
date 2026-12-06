@@ -4,13 +4,16 @@ import { designCost } from './designs'
 import { burst, fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 250
+const BUDGET = 400
 const MAX_MS = 150
 const FAR_MS = 300
 const ORIGIN = { normal: 2000, big: 4000 }
 const CDNS = {
   cdnBasic: { name: 'CDN: images only', hit: 0.6, price: 40 },
+  cdnPlus: { name: 'CDN: images + some pages', hit: 0.65, price: 50 },
+  cdnMost: { name: 'CDN: images + most pages', hit: 0.75, price: 65 },
   cdnFull: { name: 'CDN: images + pages', hit: 0.9, price: 100 },
+  cdnMax: { name: 'CDN: everything', hit: 0.99, price: 200 },
 } as const
 type CdnId = keyof typeof CDNS
 const CDN_IDS = Object.keys(CDNS) as CdnId[]
@@ -162,7 +165,7 @@ export const cdn: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { cdnBasic: 0, cdnFull: 0, bigOrigin: false },
+    start: { cdnBasic: 0, cdnPlus: 0, cdnMost: 0, cdnFull: 0, cdnMax: 0, bigOrigin: false },
     group: { parts: CDN_IDS, max: 1 },
     topology,
     isEmpty: () => false,
@@ -179,6 +182,7 @@ export const cdn: Lesson = {
     maxFailPct: 0.02,
     maxMs: MAX_MS,
     seed: 8,
+    best: { cdnBasic: 0, cdnPlus: 0, cdnMost: 1, cdnFull: 0, cdnMax: 0, bigOrigin: false },
     hint: (d, failedAt, r) => {
       const c = hidden[failedAt], cap = d.bigOrigin ? ORIGIN.big : ORIGIN.normal, k = cdnOf(d), hit = k ? CDNS[k].hit : 0
       if (r.failPct >= 0.02)
@@ -201,29 +205,33 @@ export const cdn: Lesson = {
     scenario: (
       <>
         🌍 A copy from a nearby edge: about <b>50 ms</b> · a trip to your origin: about <b>375 ms</b> · target average <b>{MAX_MS} ms</b> · CDNs
-        answer <b>60%</b> ($40) or <b>90%</b> ($100) nearby · peak <b>3,300 req/s</b>.
+        answer <b>60%</b> ($40), <b>65%</b> ($50), <b>75%</b> ($65), <b>90%</b> ($100) or <b>99%</b> ($200) nearby · peak <b>3,300 req/s</b>.
       </>
     ),
     rows: [
       {
-        id: 'avg60', label: 'Average with 60% answered nearby', formula: '0.6 × 50 + 0.4 × 375', unit: 'ms', answer: 180, accept: v => v >= 175 && v <= 185,
-        hint: () => 'Weight each kind of reply by how often it happens: 60% at 50 ms, 40% at 375 ms.', note: 'Over the 150 ms target ✗',
+        id: 'avg65', label: 'Average with 65% answered nearby', formula: '0.65 × 50 + 0.35 × 375', unit: 'ms', answer: 163.75, accept: v => v >= 160 && v <= 168,
+        hint: () => 'Weight each kind of reply by how often it happens: 65% at 50 ms, 35% at 375 ms.', note: 'Over the 150 ms target ✗',
       },
       {
-        id: 'avg90', label: 'Average with 90% answered nearby', formula: '0.9 × 50 + 0.1 × 375', unit: 'ms', answer: 82.5, accept: v => v >= 80 && v <= 85,
-        hint: () => '90% at 50 ms plus 10% at 375 ms.', note: 'Well under 150 ms ✓',
+        id: 'need', label: 'Lowest hit rate that meets the target', formula: '(375 − 150) ÷ (375 − 50) × 100', unit: '%', answer: 69.2, accept: v => v >= 69 && v <= 69.5,
+        hint: () => 'Every point of hit rate saves 325 ms × 1%. You need to save 375 − 150 = 225 ms, so 225 ÷ 325.', note: 'Between the 65% and 75% CDNs.',
       },
       {
-        id: 'origin', label: 'Origin load at peak with 90%', formula: '3,300 × 0.1', unit: 'req/s', answer: 330, accept: v => v >= 325 && v <= 335,
-        hint: () => 'Only the 10% that miss reach the origin.', note: 'Far below its 2,000 limit ✓',
+        id: 'avg75', label: 'Average with 75% answered nearby', formula: '0.75 × 50 + 0.25 × 375', unit: 'ms', answer: 131.25, accept: v => v >= 130 && v <= 133,
+        hint: () => '75% at 50 ms plus 25% at 375 ms.', note: 'Under 150 ms ✓',
       },
       {
-        id: 'cost', label: 'Monthly cost', formula: 'the 90% CDN', unit: '$', answer: 100, accept: v => v === 100,
-        hint: () => 'The images + pages CDN costs $100.', note: 'Within the $250 budget ✓',
+        id: 'origin', label: 'Origin load at peak with 75%', formula: '3,300 × 0.25', unit: 'req/s', answer: 825, accept: v => v >= 815 && v <= 835,
+        hint: () => 'Only the 25% that miss reach the origin.', note: 'Far below its 2,000 limit ✓',
+      },
+      {
+        id: 'cost', label: 'Monthly cost', formula: 'the cheapest CDN above 69%', unit: '$', answer: 65, accept: v => v === 65,
+        hint: () => 'The first CDN above 69% is the 75% one, at $65.', note: 'The cheapest design that passes. The 90% and 99% CDNs pass too, but cost more ✓',
       },
     ],
-    plan: { cdnBasic: 0, cdnFull: 1, bigOrigin: false },
-    planText: 'A CDN for images and pages, $100/mo.',
+    plan: { cdnBasic: 0, cdnPlus: 0, cdnMost: 1, cdnFull: 0, cdnMax: 0, bigOrigin: false },
+    planText: 'A CDN that answers 75% nearby, $65/mo: the cheapest one that clears 69%.',
   },
 
   quiz: [
