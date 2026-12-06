@@ -2,7 +2,7 @@ import { RETRY_COLOR } from '../sim/ops'
 import { W, H } from '../sim/constants'
 import { EDGE } from '../sim/layout'
 import type { BalancerState, CacheState, LimiterState, NodeSpec, QueueState, ServerState, World } from '../sim/types'
-import { nextHop } from '../sim/ops'
+import { nextHop, poolUsed } from '../sim/ops'
 import type { Mood } from './mood'
 import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
 import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, QUEUE_CARD, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
@@ -175,13 +175,19 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
   const hot = w.now - s.lastDrop < 0.6
   const idle = w.now - s.lastServe > 1 && !s.queue.length && !s.busy
   let st: (typeof SERVER_STATE)[keyof typeof SERVER_STATE] = SERVER_STATE.healthy
-  let sub = `busy ${Math.round(s.util * 100)}%`
+  // a server with a pool shows how many of its worker slots are taken (waiting on a part further down counts), and its breaker
+  const poolFrac = n.pool != null ? Math.min(1, poolUsed(w, n.id) / n.pool) : null
+  let sub = poolFrac != null ? `slots ${Math.round(poolFrac * 100)}% taken` : `busy ${Math.round(s.util * 100)}%`
   if (!s.alive) { st = SERVER_STATE.dead; sub = s.detected ? '✖ down (skipped)' : '✖ crashed' }
   else if (s.bootAt == null) { st = SERVER_STATE.idle; sub = 'off · spare' }
   else if (s.bootAt > w.now) { st = SERVER_STATE.idle; sub = `starting… ${Math.ceil(s.bootAt - w.now)}s` }
-  else if (hot) { st = SERVER_STATE.hot; sub = 'overloaded!' }
+  else if (hot) { st = SERVER_STATE.hot; sub = poolFrac != null ? 'out of slots!' : 'overloaded!' }
   else if (idle) { st = SERVER_STATE.idle; sub = standbyState(w, n.id) === 'no' ? 'idle' : 'standby' }
-  else if (s.util > 0.85) st = SERVER_STATE.busy
+  else if (s.util > 0.85 || (poolFrac ?? 0) > 0.85) st = SERVER_STATE.busy
+  if (s.alive && n.breaker && !hot) {
+    if (s.guard.state === 'open') sub = '⚡ breaker open'
+    else if (s.guard.state === 'half') sub = '⚡ breaker testing…'
+  }
 
   roundRect(ctx, x, y - 26, wd, 52, 12, st.fill, st.stroke, 1.2)
   if (n.kind === 'database') databaseIcon(ctx, x + 12, y, st.icon)
@@ -190,7 +196,7 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
   ctx.beginPath(); ctx.arc(x + 44, y - 8, 3.5, 0, Math.PI * 2); ctx.fill()
   text(ctx, n.label, x + 52, y - 8, '600 12.5px Inter', st.text, 'left')
   roundRect(ctx, x + 40, y + 3, wd - 54, 5, 2.5, st.track)
-  if (s.alive) roundRect(ctx, x + 40, y + 3, (wd - 54) * Math.min(1, s.util), 5, 2.5, st.bar)
+  if (s.alive) roundRect(ctx, x + 40, y + 3, (wd - 54) * Math.min(1, poolFrac ?? s.util), 5, 2.5, st.bar)
   text(ctx, sub, x + 40, y + 17, '10.5px Inter', st.text, 'left')
   if (hot && s.alive) {
     ctx.globalAlpha = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(w.now * 10)

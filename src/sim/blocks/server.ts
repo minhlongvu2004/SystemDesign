@@ -1,11 +1,43 @@
 import type { BlockBehavior } from './index'
 import { REQ_PER_DOT, STEP, TIMEOUT_S } from '../constants'
-import { IN_COLOR, nextHop, recordDrop, recordServe, retryOrDrop, sendRequest } from '../ops'
-import type { ServerState } from '../types'
+import { IN_COLOR, breakerFail, callPermit, eachHeld, guarded, holdDone, nextHop, poolUsed, recordDrop, recordServe, retryOrDrop, sendRequest } from '../ops'
+import type { Client, Hold, NodeId, ServerState, World } from '../types'
+
+/** A request reached its end: served, or wasted because the shopper had already given up. */
+function finish(w: World, id: NodeId, total: number, client: Client, write: boolean, tries: number, hold?: Hold): void {
+  if (hold?.dead) return // the caller gave up on it earlier and already counted it as failed
+  const timeout = w.topology.nodes.find(n => n.kind === 'shoppers')?.timeoutS
+  if (timeout != null && client === 'shopper' && total > timeout) {
+    if (hold && !hold.counted) { hold.counted = true; breakerFail(w, hold.id, hold) }
+    return retryOrDrop(w, w.pos[id], id, { acc: total, tries, write, client }) // the shopper gave up: wasted work
+  }
+  recordServe(w, id, total, client)
+  if (hold) holdDone(w, hold)
+}
+
+/** A caller with a pool, a call timeout or a breaker: give up on slow calls, and let the breaker move between its states. */
+function watchCalls(w: World, id: NodeId): void {
+  const spec = w.specs[id], s = w.nodes[id] as ServerState, g = s.guard, b = spec.breaker
+  eachHeld(w, id, h => {
+    if (h.dead) return
+    const age = w.now - h.at
+    // a call still unanswered after the breaker's slow limit counts as a failure, but the caller keeps waiting
+    if (b && !h.counted && age > Math.min(b.slowS, spec.callTimeoutS ?? Infinity)) { h.counted = true; breakerFail(w, id, h) }
+    if (spec.callTimeoutS != null && age > spec.callTimeoutS) {
+      h.dead = true
+      recordDrop(w, w.pos[id], id) // the shopper sees an error
+    }
+  })
+  if (!b) return
+  if (g.state === 'open' && w.now - g.openedAt >= b.cooldownS) { g.state = 'half'; g.trial = false }
+  // a trial that vanished must not block the breaker forever
+  if (g.state === 'half' && g.trial && w.now - g.trialAt > b.cooldownS + (spec.callTimeoutS ?? 1)) g.trial = false
+}
 
 /**
  * A server (or database): one worker, a first-in-first-out queue, and a time-based queue limit.
  * With a next hop (spec.to) it passes finished requests on instead of replying.
+ * Opt-in extras: a pool, a call timeout and a circuit breaker (see NodeSpec), and the 'lag' event.
  */
 export const server: BlockBehavior = {
   create: spec => {
@@ -15,6 +47,7 @@ export const server: BlockBehavior = {
       service: REQ_PER_DOT / capacity,
       qmax: Math.round((TIMEOUT_S * capacity) / REQ_PER_DOT),
       queue: [], busy: null, freeAt: 0, inflight: 0, util: 0, bootAt: 0,
+      lag: 0, lagging: [], guard: { state: 'closed', fails: [], openedAt: -9, trial: false, trialAt: -9 },
       alive: true, killedAt: null, detected: false, lastDrop: -9, lastServe: -9,
     }
   },
@@ -23,30 +56,50 @@ export const server: BlockBehavior = {
     const s = w.nodes[id] as ServerState
     // a balancer counted this dot as on its way here
     if (dot.source && (w.specs[dot.source].kind === 'balancer' || w.specs[dot.source].kind === 'queue')) s.inflight = Math.max(0, s.inflight - 1)
+    if (dot.hold?.dead) return // the caller already gave up on it and counted it
     const client = dot.client ?? 'shopper'
-    if (!s.alive || s.queue.length >= s.qmax) return retryOrDrop(w, dot.to, id, dot)
-    s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client, write: dot.write === true, tries: dot.tries ?? 0 })
+    const pool = w.specs[id].pool
+    if (!s.alive || s.queue.length >= s.qmax || (pool != null && poolUsed(w, id) >= pool)) return retryOrDrop(w, dot.to, id, dot)
+    s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client, write: dot.write === true, tries: dot.tries ?? 0, hold: dot.hold })
   },
 
   step: (w, id) => {
     const s = w.nodes[id] as ServerState
     if (!s.alive) return
+    const spec = w.specs[id]
+    if (guarded(spec)) watchCalls(w, id)
+    if (s.lagging.length) {
+      const due = s.lagging.filter(l => w.now >= l.end)
+      if (due.length) {
+        s.lagging = s.lagging.filter(l => w.now < l.end)
+        for (const l of due) finish(w, id, l.total, l.client, l.write, l.tries, l.hold)
+      }
+    }
     for (let g = 0; g < 40; g++) {
       if (s.busy && w.now >= s.busy.end) {
-        const total = s.busy.acc + w.now - s.busy.enq
-        const wt = w.specs[id].writeTo
-        const next = s.busy.write && wt && w.specs[wt] ? wt : nextHop(w, id)
-        const timeout = w.topology.nodes.find(n => n.kind === 'shoppers')?.timeoutS
-        if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total, s.busy.client, s.busy.write, s.busy.tries); s.lastServe = w.now }
-        else if (w.specs[id].to?.length) recordDrop(w, w.pos[id], id, s.busy.client) // everything after it is down
-        else if (timeout != null && s.busy.client === 'shopper' && total > timeout) retryOrDrop(w, w.pos[id], id, { ...s.busy, acc: total }) // the shopper gave up: wasted work
-        else recordServe(w, id, total, s.busy.client)
-        s.freeAt = s.busy.end
+        const b = s.busy
+        const total = b.acc + w.now - b.enq
+        const wt = spec.writeTo
+        const next = b.write && wt && w.specs[wt] ? wt : nextHop(w, id)
+        if (next && w.specs[next]) {
+          if (!b.hold?.dead) {
+            // a calling server keeps a pool slot for the request until the answer comes back
+            let hold: Hold | undefined = b.hold
+            const permit = guarded(spec) && b.client !== 'job' ? callPermit(w, id) : 'go'
+            if (guarded(spec) && permit !== 'blocked') hold = { id, at: w.now, dead: false, trial: permit === 'trial' }
+            if (permit === 'blocked') recordDrop(w, w.pos[id], id, b.client) // the breaker is open: fail at once, don't wait
+            else { sendRequest(w, id, next, spec.color ?? IN_COLOR, 0, total, b.client, b.write, b.tries, hold); s.lastServe = w.now }
+          }
+        }
+        else if (spec.to?.length) recordDrop(w, w.pos[id], id, b.client) // everything after it is down
+        else if (s.lag > 0) s.lagging.push({ end: w.now + s.lag, total: total + s.lag, client: b.client, write: b.write, tries: b.tries, hold: b.hold })
+        else finish(w, id, total, b.client, b.write, b.tries, b.hold)
+        s.freeAt = b.end
         s.busy = null
       }
       if (!s.busy && s.queue.length) {
-        const { enq, acc, client, write, tries } = s.queue.shift()!
-        s.busy = { enq, acc, client, write, tries, end: Math.max(s.freeAt, enq) + s.service }
+        const { enq, acc, client, write, tries, hold } = s.queue.shift()!
+        s.busy = { enq, acc, client, write, tries, hold, end: Math.max(s.freeAt, enq) + s.service }
       } else break
     }
     s.util += ((s.busy ? 1 : 0) - s.util) * Math.min(1, STEP * 2.5)

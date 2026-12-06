@@ -1,6 +1,7 @@
 import { DOT_MAX_S, DOT_MIN_S, DOT_SPEED } from './constants'
 import { EDGE } from './layout'
-import type { Client, Dot, NodeId, ServerState, Vec, World } from './types'
+import { REQ_PER_DOT } from './constants'
+import type { Client, Dot, Hold, NodeId, NodeSpec, ServerState, Vec, World } from './types'
 
 export const IN_COLOR = '#64748b'
 export const BOT_COLOR = '#334155'
@@ -22,11 +23,11 @@ export function nextHop(w: World, id: NodeId): NodeId | null {
 }
 
 /** Send a request dot from one node's right edge to another node's left edge. */
-export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper', write = false, tries = 0): void {
+export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper', write = false, tries = 0, hold?: Hold): void {
   const a = w.pos[fromId], b = w.pos[toId]
   const from = { x: a.x + EDGE[w.specs[fromId].kind], y: a.y + jitterY }
   const to = { x: b.x - EDGE[w.specs[toId].kind], y: b.y }
-  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client, write, tries })
+  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client, write, tries, hold })
 }
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */
@@ -104,4 +105,64 @@ export function retryOrDrop(w: World, at: Vec, serverId: NodeId, dot: Pick<Dot, 
   // the timeout is per attempt, so a retry starts its clock again (its reply time counts only this last attempt)
   w.retries.push({ at: w.now + delay, tries: tries + 1, acc: 0, write: dot.write === true })
   w.falling.push({ x: at.x, y: at.y, vx: -20 - w.rng.next() * 30, vy: -40, life: 0.6, retry: true })
+}
+
+// ------------------------------------------------------------ pools and circuit breakers
+
+/** A server that tracks its calls: it has a pool, a call timeout or a breaker. */
+export const guarded = (spec: NodeSpec): boolean => spec.pool != null || spec.callTimeoutS != null || spec.breaker != null
+
+/** Every request that `holderId` has forwarded and is still waiting on: on the way, queued, being worked on, or held back by lag. */
+export function eachHeld(w: World, holderId: NodeId, fn: (h: Hold) => void): void {
+  for (const d of w.dots) if (d.hold?.id === holderId) fn(d.hold)
+  for (const n of Object.values(w.nodes)) {
+    if (n.kind !== 'server') continue
+    for (const q of n.queue) if (q.hold?.id === holderId) fn(q.hold)
+    if (n.busy?.hold?.id === holderId) fn(n.busy.hold)
+    for (const l of n.lagging) if (l.hold?.id === holderId) fn(l.hold)
+  }
+}
+
+/** Requests in progress at a server with a pool: its own queue and work, plus calls it is still waiting on. */
+export function poolUsed(w: World, id: NodeId): number {
+  const s = w.nodes[id] as ServerState
+  let held = 0
+  eachHeld(w, id, h => { if (!h.dead) held++ })
+  return (s.queue.length + (s.busy ? 1 : 0) + held) * REQ_PER_DOT
+}
+
+/** May this server forward a request now? An open breaker says no; a half-open one lets a single trial through. */
+export function callPermit(w: World, id: NodeId): 'go' | 'trial' | 'blocked' {
+  const b = w.specs[id].breaker, g = (w.nodes[id] as ServerState).guard
+  if (!b || g.state === 'closed') return 'go'
+  if (g.state === 'open') return 'blocked'
+  if (g.trial) return 'blocked'
+  g.trial = true
+  g.trialAt = w.now
+  return 'trial'
+}
+
+/** A forwarded request timed out (or came back too late): count it, and open the breaker when there have been too many. */
+export function breakerFail(w: World, id: NodeId, hold?: Hold): void {
+  const b = w.specs[id]?.breaker, s = w.nodes[id]
+  if (!b || s?.kind !== 'server') return
+  const g = s.guard
+  if (g.state === 'open') return
+  if (g.state === 'half') {
+    if (!hold?.trial) return // only the trial request decides
+    g.state = 'open'
+    g.openedAt = w.now
+    return
+  }
+  g.fails.push(w.now)
+  while (g.fails.length && g.fails[0] < w.now - b.windowS) g.fails.shift()
+  if (g.fails.length >= b.failures) { g.state = 'open'; g.openedAt = w.now; g.fails.length = 0 }
+}
+
+/** A forwarded request was answered in time: the trial request closes a half-open breaker. */
+export function holdDone(w: World, hold: Hold): void {
+  const s = w.nodes[hold.id]
+  if (s?.kind !== 'server' || s.guard.state !== 'half' || !hold.trial) return
+  s.guard.state = 'closed'
+  s.guard.fails.length = 0
 }

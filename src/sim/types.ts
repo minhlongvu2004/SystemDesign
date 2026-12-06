@@ -45,6 +45,14 @@ export interface NodeSpec {
   writeShare?: number
   /** Servers: where writes go (reads follow `to`). */
   writeTo?: NodeId
+  /** Servers: most requests that may be in progress at once, counting the ones still waiting on a part further down. A full pool turns every new request away. */
+  pool?: number
+  /** Servers: give up on a forwarded request after this long (s). Its pool slot is freed and the circuit breaker counts a failure. */
+  callTimeoutS?: number
+  /** Servers: a circuit breaker on forwarded requests. A call still unanswered after `slowS` seconds counts as a failure (the caller keeps
+   *  waiting until its own call timeout). After `failures` of them within `windowS` seconds the breaker opens: forwarded requests fail at
+   *  once. After `cooldownS` it lets one trial request through; if that is answered in time it closes again. */
+  breaker?: { slowS: number; failures: number; windowS: number; cooldownS: number }
   /** Extra network time (ms, there and back) to reach this part: how far away it is. */
   netMs?: number
   /** Fixed vertical position on the canvas (otherwise spread down the column). */
@@ -65,6 +73,8 @@ export type CaseEvent =
   | { at: number; kind: 'kill'; node: NodeId }
   | { at: number; kind: 'revive'; node: NodeId }
   | { at: number; kind: 'killBiggestServer' }
+  /** From now on this server takes `s` extra seconds to answer each request (0 = back to normal). Requests wait; it doesn't refuse them. */
+  | { at: number; kind: 'lag'; node: NodeId; s: number }
 
 export interface LiveStats {
   /** req/s served over the stats window */
@@ -96,6 +106,19 @@ export interface Dot {
   write?: boolean
   /** how many times this request has already been retried */
   tries?: number
+  /** the pool slot a calling server holds for this request while it waits for the answer */
+  hold?: Hold
+}
+
+/** A calling server's claim on one forwarded request. `dead`: the caller gave up and already counted it as failed. */
+export interface Hold {
+  id: NodeId
+  at: number
+  dead: boolean
+  /** the single request a half-open breaker lets through to test the part */
+  trial?: boolean
+  /** the breaker has already counted this request as a failure */
+  counted?: boolean
 }
 
 export interface FallingDot {
@@ -124,8 +147,14 @@ export interface ServerState {
   /** most dots that may wait in the queue */
   qmax: number
   /** waiting dots: when each joined the queue, and its time spent at earlier parts */
-  queue: { enq: number; acc: number; client: Client; write: boolean; tries: number }[]
-  busy: { enq: number; end: number; acc: number; client: Client; write: boolean; tries: number } | null
+  queue: { enq: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold }[]
+  busy: { enq: number; end: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold } | null
+  /** extra seconds each answer is held back (see the 'lag' event) */
+  lag: number
+  /** answers held back by the lag, with the reply time they will show when released */
+  lagging: { end: number; total: number; client: Client; write: boolean; tries: number; hold?: Hold }[]
+  /** circuit breaker state (only used when the spec has a breaker) */
+  guard: BreakerState
   freeAt: number
   /** dots travelling towards this server */
   inflight: number
@@ -139,6 +168,16 @@ export interface ServerState {
   lastServe: number
   /** when it is (or will be) switched on; null = off. Ordinary servers are on from 0. */
   bootAt: number | null
+}
+
+export interface BreakerState {
+  state: 'closed' | 'open' | 'half'
+  /** times of recent timeouts */
+  fails: number[]
+  openedAt: number
+  /** a trial request is out, and when it was sent */
+  trial: boolean
+  trialAt: number
 }
 
 export interface BalancerState {

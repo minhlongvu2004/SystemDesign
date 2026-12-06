@@ -60,6 +60,7 @@ export function killNode(w: World, id: NodeId): void {
   if (s.kind === 'server') {
     s.queue.length = 0
     s.busy = null
+    s.lagging.length = 0
   }
 }
 
@@ -69,6 +70,11 @@ function servers(w: World): [NodeId, ServerState][] {
 
 function fire(w: World, e: CaseEvent): void {
   if (e.kind === 'kill') return killNode(w, e.node)
+  if (e.kind === 'lag') {
+    const s = w.nodes[e.node]
+    if (s?.kind === 'server') s.lag = e.s
+    return
+  }
   if (e.kind === 'revive') {
     const s = w.nodes[e.node]
     if (s && (s.kind === 'server' || s.kind === 'balancer')) Object.assign(s, { alive: true, killedAt: null, detected: false })

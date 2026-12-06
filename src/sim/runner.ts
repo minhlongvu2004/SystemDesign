@@ -20,6 +20,8 @@ export interface TrafficCase {
   perShopper?: number
   /** share of requests that are writes in this case */
   writeShare?: number
+  /** this case allows a different share of failures than the lesson's default (e.g. while a part is down on purpose) */
+  maxFailPct?: number
 }
 
 export interface CaseResult {
@@ -88,7 +90,7 @@ export function stepRun(r: Run): void {
   const failPct = dropped / Math.max(1, served + dropped)
   const ms = served ? ((r.world.counters.waitSum - m.waitSum) / served) * 1000 + NET_MS : null
   const slow = r.opts.maxMs != null && (ms == null || ms > r.opts.maxMs)
-  const pass = failPct < r.opts.maxFailPct && served > 0 && !slow
+  const pass = failPct < (c.maxFailPct ?? r.opts.maxFailPct) && served > 0 && !slow
   r.results.push({ pass, failPct, ms, served, dropped, spareSec: r.world.spareSec })
 
   if (!pass && r.opts.mode === 'submit') {
