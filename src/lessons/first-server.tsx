@@ -3,11 +3,13 @@ import { designCost } from './designs'
 import { burst, directTopology, fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 150
+const BUDGET = 250
 const SIZES = {
   tiny: { name: 'Tiny', capacity: 250, price: 20 },
   small: { name: 'Small', capacity: 500, price: 60 },
+  mid: { name: 'Mid', capacity: 600, price: 70 },
   medium: { name: 'Medium', capacity: 1000, price: 100 },
+  plus: { name: 'Medium+', capacity: 1500, price: 150 },
   large: { name: 'Large', capacity: 2500, price: 250 },
 } as const
 type Size = keyof typeof SIZES
@@ -148,7 +150,7 @@ export const firstServer: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { tiny: 1, small: 0, medium: 0, large: 0 },
+    start: { tiny: 1, small: 0, mid: 0, medium: 0, plus: 0, large: 0 },
     group: { parts: ORDER, max: 1 },
     topology,
     isEmpty: d => !chosen(d),
@@ -164,6 +166,7 @@ export const firstServer: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 1,
+    best: { tiny: 0, small: 0, mid: 0, medium: 1, plus: 0, large: 0 },
     hint: (d, failedAt) => {
       const c = hidden[failedAt], s = chosen(d), cap = s ? SIZES[s].capacity : 0
       if (cap < c.need)
@@ -187,7 +190,7 @@ export const firstServer: Lesson = {
     scenario: (
       <>
         📈 <b>5.2 million requests a day</b> · busiest hour is <b>10× the average</b> · bursts <b>+10%</b> above that · server sizes{' '}
-        <b>250 / 500 / 1,000 / 2,500 req/s</b> · budget <b>${BUDGET}/mo</b>.
+        <b>250 / 500 / 600 / 1,000 / 1,500 / 2,500 req/s</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -206,14 +209,14 @@ export const firstServer: Lesson = {
       },
       {
         id: 'size', label: 'Smallest server that fits', formula: 'first size ≥ your burst number', unit: 'req/s', answer: 1000, accept: v => v === 1000,
-        hint: v => (v === 500 ? <>500 is less than 660, so bursts would overflow it. Go one size <b>up</b>.</> : v === 2500 ? 'That works, but it costs 2.5× more than you need.' : 'Which of 250 / 500 / 1,000 / 2,500 is the first one above 660?'),
+        hint: v => (v === 500 || v === 600 ? <>{fmt(v)} is less than 660, so bursts would overflow it. Go one size <b>up</b>.</> : v > 1000 ? 'That works, but it costs more than you need.' : 'Which of 250 / 500 / 600 / 1,000 / 1,500 / 2,500 is the first one at or above 660?'),
       },
       {
         id: 'cost', label: 'Monthly cost', formula: 'price of that server', unit: '$', answer: 100, accept: v => v === 100,
-        hint: () => 'The 1,000 req/s server is the medium one, at $100 a month.', note: 'Within the $150 budget ✓',
+        hint: () => 'The 1,000 req/s server is the medium one, at $100 a month.', note: 'The cheapest server that passes. Bigger ones pass too, at $150 and $250.',
       },
     ],
-    plan: { tiny: 0, small: 0, medium: 1, large: 0 },
+    plan: { tiny: 0, small: 0, mid: 0, medium: 1, plus: 0, large: 0 },
     planText: 'One medium server (~1,000 req/s), $100/mo.',
   },
 

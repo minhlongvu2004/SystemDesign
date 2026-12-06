@@ -20,9 +20,9 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
   const overBudget = passedCases && !accepted
   // what the cheapest passing design costs: one run of it, only once the learner has passed
   const bestTotal = useMemo(() => {
-    if (!accepted || !s.best || !s.bill) return null
+    if (!accepted || !s.best) return null
     const run = gradeAll({ mode: 'submit', cases: s.cases, topology: b.topology(s.best), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs })
-    return designCost(b.parts, s.best) + s.bill.extra(s.best, run.results)
+    return designCost(b.parts, s.best) + (s.bill ? s.bill.extra(s.best, run.results) : 0)
   }, [accepted]) // eslint-disable-line react-hooks/exhaustive-deps -- depends only on the lesson and on passing
 
   const begin = () => startRun({ mode: 'submit', cases: s.cases, topology: b.topology(d), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs })
