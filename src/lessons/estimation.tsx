@@ -5,25 +5,34 @@ import { designCost } from './designs'
 import { burst, fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 250
+const BUDGET = 450
 const CAP = 1000
 const PRICE = 80
+const MID = { cap: 2000, price: 170 }
+const BIG = { cap: 3000, price: 230 }
 
-const parts: PartDef[] = [{ type: 'count', id: 'servers', icon: '🖥', label: 'Server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s`, price: PRICE, max: 4 }]
+const parts: PartDef[] = [
+  { type: 'count', id: 'servers', icon: '🖥', label: 'Small server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s`, price: PRICE, max: 4 },
+  { type: 'count', id: 'mid', icon: '🖥', label: 'Medium server', spec: `$${MID.price}/mo · ~${fmt(MID.cap)} req/s`, price: MID.price, max: 2 },
+  { type: 'count', id: 'big', icon: '🗄', label: 'Big server', spec: `$${BIG.price}/mo · ~${fmt(BIG.cap)} req/s`, price: BIG.price, max: 2 },
+]
 
 /** Shoppers → load balancer → n servers. */
-function shop(n: number): Topology {
-  const ids = Array.from({ length: n }, (_, i) => `s${i}`)
+function shop(servers: number | number[]): Topology {
+  const caps = typeof servers === 'number' ? Array<number>(servers).fill(CAP) : servers
+  const ids = caps.map((_, i) => `s${i}`)
   return {
     colX: [110, 340, 600],
     nodes: [
       { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['lb'] },
       { id: 'lb', kind: 'balancer', col: 1, label: 'Load balancer', rule: 'least', to: ids },
-      ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 2, label: `Server ${String.fromCharCode(65 + i)}`, capacity: CAP, color: SERVER_COLORS[i] })),
+      ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 2, label: `${caps[i] === BIG.cap ? 'Big server' : caps[i] === MID.cap ? 'Medium server' : 'Server'} ${String.fromCharCode(65 + i)}`, capacity: caps[i], color: SERVER_COLORS[i] })),
     ],
   }
 }
-const topology = (d: Design) => shop(Number(d.servers))
+/** Smalls first, then mediums, then bigs. */
+const capsOf = (d: Design) => [...Array(Number(d.servers)).fill(CAP), ...Array(Number(d.mid ?? 0)).fill(MID.cap), ...Array(Number(d.big ?? 0)).fill(BIG.cap)] as number[]
+const topology = (d: Design) => shop(capsOf(d))
 
 const ramp = (v: number) => (t: number) => Math.min(v, v * t)
 const hidden: TrafficCase[] = [
@@ -149,10 +158,15 @@ export const estimation: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { servers: 1 },
+    start: { servers: 1, mid: 0, big: 0 },
+    group: { parts: ['servers', 'mid', 'big'], max: 4 },
     topology,
-    isEmpty: d => Number(d.servers) === 0,
-    describe: d => `${d.servers} server${Number(d.servers) === 1 ? '' : 's'} · $${designCost(parts, d)}/mo`,
+    isEmpty: d => capsOf(d).length === 0,
+    describe: d => {
+      const counts = [[Number(d.servers), 'small'], [Number(d.mid), 'medium'], [Number(d.big), 'big']].filter(([n]) => n).map(([n, k]) => `${n} ${k}`)
+      const total = capsOf(d).reduce((a, x) => a + x, 0)
+      return `${counts.join(' + ')} · ~${fmt(total)} req/s · $${designCost(parts, d)}/mo`
+    },
     practice: { min: 100, max: 500, step: 100, start: 230, note: 'Your load-testing tool only goes up to 500 req/s.' },
     examples: steadyExamples([230, 400, 500]),
   },
@@ -161,12 +175,13 @@ export const estimation: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 13,
+    best: { servers: 0, mid: 0, big: 1 },
     hint: (d, failedAt) => {
-      const c = hidden[failedAt], n = Number(d.servers)
+      const c = hidden[failedAt], caps = capsOf(d), n = caps.length, total = caps.reduce((a, x) => a + x, 0)
       return (
         <>
           This case reached <b>{fmt(c.need)} req/s</b>; your {n} server{n === 1 ? '' : 's'} handle{n === 1 ? 's' : ''} about{' '}
-          <b>{fmt(n * CAP)}</b>.{c.need > 2000 ? <> Sized for the average day, or for the peak with no headroom, isn’t enough.</> : ''}
+          <b>{fmt(total)}</b>.{c.need > 2000 ? <> Sized for the average day, or for the peak with no headroom, isn’t enough.</> : ''}
         </>
       )
     },
@@ -177,7 +192,7 @@ export const estimation: Lesson = {
     scenario: (
       <>
         📝 <b>2,000,000</b> users a day · <b>10</b> requests each · a day ≈ <b>100,000 s</b> (really 86,400) · peak ≈ <b>10×</b> average · add{' '}
-        <b>25%</b> headroom · a server handles <b>{fmt(CAP)} req/s</b> for <b>${PRICE}</b>.
+        <b>25%</b> headroom · a small server handles <b>{fmt(CAP)} req/s</b> for <b>${PRICE}</b>, a medium <b>{fmt(MID.cap)}</b> for <b>${MID.price}</b>, a big <b>{fmt(BIG.cap)}</b> for <b>${BIG.price}</b>.
       </>
     ),
     rows: [
@@ -198,13 +213,21 @@ export const estimation: Lesson = {
         hint: () => 'Add a quarter on top of the peak.',
       },
       {
-        id: 'servers', label: 'Servers to buy', formula: '2,500 ÷ 1,000, rounded up', unit: 'servers', answer: 3, accept: v => v === 3,
-        hint: v => (v === 2 ? <>2 servers cover the bare peak but leave no headroom. Round <b>up</b>.</> : 'Divide by 1,000 and round up.'),
-        note: '3 × $80 = $240, within budget ✓',
+        id: 'servers', label: 'Capacity to buy, in whole thousands', formula: '2,500 ÷ 1,000, rounded up', unit: 'thousand req/s', answer: 3, accept: v => v === 3,
+        hint: v => (v === 2 ? <>2,000 covers the bare peak but leaves no headroom. Round <b>up</b>.</> : 'Divide by 1,000 and round up.'),
+        note: 'Three small servers, or the same 3,000 in bigger boxes.',
+      },
+      {
+        id: 'small3', label: 'Cost as 3 small servers', formula: '3 × $80', unit: '$', answer: 240, accept: v => v === 240,
+        hint: () => 'Three small servers at $80 each.',
+      },
+      {
+        id: 'big', label: 'Cost as one big server (3,000 req/s)', formula: 'the big server’s price', unit: '$', answer: 230, accept: v => v === 230,
+        hint: () => 'One big server handles all 3,000 for $230.', note: 'The cheapest way to buy 3,000 req/s ✓ (medium + small is $250)',
       },
     ],
-    plan: { servers: 3 },
-    planText: '3 servers behind a load balancer, $240/mo.',
+    plan: { servers: 0, mid: 0, big: 1 },
+    planText: 'One big server (3,000 req/s) behind the load balancer, $230/mo: the cheapest way to buy 3,000 req/s.',
   },
 
   quiz: [
