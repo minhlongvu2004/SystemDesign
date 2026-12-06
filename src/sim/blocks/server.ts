@@ -29,7 +29,7 @@ export const server: BlockBehavior = {
     if (!s.alive) return
     for (let g = 0; g < 40; g++) {
       if (s.busy && w.now >= s.busy.end) {
-        recordServe(w, id, s.busy.end - s.busy.enq - s.service)
+        recordServe(w, id, w.now - s.busy.enq)
         s.freeAt = s.busy.end
         s.busy = null
       }

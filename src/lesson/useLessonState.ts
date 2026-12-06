@@ -1,6 +1,7 @@
 import { useReducer } from 'react'
 import type { CaseResult, Run } from '../sim/runner'
 import type { Design, Lesson } from '../lessons/types'
+import { sanitizeDesign } from '../lessons/designs'
 
 export interface LessonState {
   stage: number
@@ -41,7 +42,7 @@ export function initialLessonState(lesson: Lesson, saved?: { design?: Design; pa
   return {
     stage: saved?.stage ?? 0,
     learnStep: 0,
-    design: saved?.design ?? lesson.build.start,
+    design: saved?.design ? sanitizeDesign(lesson, saved.design) : lesson.build.start,
     practice: lesson.build.practice.start,
     problemTraffic: lesson.problem.slider.start,
     problemBroken: false,

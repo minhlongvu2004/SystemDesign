@@ -26,14 +26,29 @@ function defaultStorage(): Storage | undefined {
   }
 }
 
+/** Keep only well-formed fields of one saved lesson; anything malformed resets to "not started". */
+function repairEntry(raw: unknown): LessonProgress {
+  const e = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const partsOk = Array.isArray(e.parts) && e.parts.length === 6 && e.parts.every(x => typeof x === 'boolean')
+  const out: LessonProgress = {
+    parts: partsOk ? [...(e.parts as boolean[])] : [false, false, false, false, false, false],
+    accepted: e.accepted === true,
+  }
+  if (e.design && typeof e.design === 'object' && !Array.isArray(e.design)) out.design = e.design as Design
+  if (typeof e.quizBest === 'number' && Number.isFinite(e.quizBest)) out.quizBest = e.quizBest
+  return out
+}
+
 /** Never throws: missing, blocked or corrupt storage all mean "no progress yet". */
 export function loadProgress(storage: Storage | undefined = defaultStorage()): Progress {
   try {
     const raw = storage?.getItem(STORAGE_KEY)
     if (!raw) return emptyProgress()
     const p = JSON.parse(raw)
-    if (!p || p.version !== 1 || typeof p.lessons !== 'object' || p.lessons === null) return emptyProgress()
-    return p as Progress
+    if (!p || p.version !== 1 || typeof p.lessons !== 'object' || p.lessons === null || Array.isArray(p.lessons)) return emptyProgress()
+    const lessons: Record<string, LessonProgress> = {}
+    for (const [id, raw] of Object.entries(p.lessons as Record<string, unknown>)) lessons[id] = repairEntry(raw)
+    return { version: 1, lessons }
   } catch {
     return emptyProgress()
   }

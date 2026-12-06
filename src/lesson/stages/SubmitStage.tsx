@@ -26,7 +26,11 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
     if (live?.done && recorded.current !== live) {
       recorded.current = live
       dispatch({ type: 'submitDone', run: live })
-      if (live.accepted) onAccepted?.(d)
+      if (live.accepted) {
+        dispatch({ type: 'completePart', part: 2 })
+        dispatch({ type: 'completePart', part: 3 })
+        onAccepted?.(d)
+      }
     }
   }, [live, dispatch, onAccepted, d])
 

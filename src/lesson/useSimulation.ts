@@ -48,11 +48,12 @@ export interface SimController {
 const EMPTY: LiveStats = { served: 0, dropped: 0, dropPct: 0, ms: null }
 const EMPTY_TOPOLOGY: Topology = { colX: [80, 320, 620], nodes: [] }
 
-function fitCanvas(c: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {
+export function fitCanvas(c: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {
   const ctx = c.getContext('2d')
   if (!ctx) return null
   const r = window.devicePixelRatio || 1
-  if (c.width !== w * r) { c.width = w * r; c.height = h * r }
+  const pw = Math.round(w * r), ph = Math.round(h * r)
+  if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph }
   ctx.setTransform(r, 0, 0, r, 0, 0)
   return ctx
 }
