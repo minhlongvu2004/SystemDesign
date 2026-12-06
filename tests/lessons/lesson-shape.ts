@@ -13,7 +13,7 @@ export function checkLessonShape(L: Lesson): void {
   expect(designCost(L.build.parts, L.math.plan)).toBeLessThanOrEqual(L.build.budget)
   for (const r of L.math.rows) expect(r.accept(r.answer)).toBe(true)
   // the problem's slider can reach a breaking point
-  const w = createShownWorld(L.problem.topology, 1)
+  const w = createShownWorld(L.problem.topology, 1, L.problem.events)
   setTraffic(w, L.problem.slider.max)
   let worst = 0
   for (let i = 0; i < 60 * 6; i++) { stepWorld(w); if (i > 120) worst = Math.max(worst, liveStats(w).dropPct) }
