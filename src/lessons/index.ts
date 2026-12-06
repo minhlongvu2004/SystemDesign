@@ -9,10 +9,11 @@ import { cdn } from './cdn'
 import { readReplicas } from './read-replicas'
 import { sharding } from './sharding'
 import { autoscaling } from './autoscaling'
+import { retries } from './retries'
 import type { Lesson } from './types'
 
 /** Every playable lesson. Adding a lesson file here puts it on the home page. */
-export const LESSONS: Lesson[] = [firstServer, scalingUp, loadBalancing, caching, rateLimiting, failover, messageQueues, cdn, readReplicas, sharding, autoscaling].sort((a, b) => a.order - b.order)
+export const LESSONS: Lesson[] = [firstServer, scalingUp, loadBalancing, caching, rateLimiting, failover, messageQueues, cdn, readReplicas, sharding, autoscaling, retries].sort((a, b) => a.order - b.order)
 
 export interface Section {
   id: string
