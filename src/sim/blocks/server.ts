@@ -18,6 +18,8 @@ export const server: BlockBehavior = {
 
   receive: (w, id, dot) => {
     const s = w.nodes[id] as ServerState
+    // a balancer counted this dot as on its way here
+    if (dot.source && w.specs[dot.source].kind === 'balancer') s.inflight = Math.max(0, s.inflight - 1)
     if (!s.alive || s.queue.length >= s.qmax) return recordDrop(w, dot.to, id)
     s.queue.push(w.now)
   },

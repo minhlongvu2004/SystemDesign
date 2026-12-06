@@ -53,6 +53,8 @@ export interface Dot {
   kind: 'request' | 'reply'
   /** node that receives the dot on arrival (null for replies) */
   target: NodeId | null
+  /** node that sent it (null for replies) */
+  source: NodeId | null
 }
 
 export interface FallingDot {
