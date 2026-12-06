@@ -1,11 +1,41 @@
 import type { BlockBehavior } from './index'
-import { recordServe } from '../ops'
+import { REQ_PER_DOT, STEP, TIMEOUT_S } from '../constants'
+import { recordDrop, recordServe } from '../ops'
+import type { ServerState } from '../types'
 
-/** Temporary stub (Task 2): serves every arrival instantly. Replaced in Task 3. */
+/** A server: one worker, a first-in-first-out queue, and a time-based queue limit. */
 export const server: BlockBehavior = {
-  create: spec => ({
-    kind: 'server', capacity: spec.capacity ?? 1000, service: 0, qmax: 0, queue: [], busy: null, freeAt: 0,
-    inflight: 0, util: 0, alive: true, killedAt: null, detected: false, lastDrop: -9, lastServe: -9,
-  }),
-  receive: (w, id) => recordServe(w, id, 0),
+  create: spec => {
+    const capacity = spec.capacity ?? 1000
+    return {
+      kind: 'server', capacity,
+      service: REQ_PER_DOT / capacity,
+      qmax: Math.round((TIMEOUT_S * capacity) / REQ_PER_DOT),
+      queue: [], busy: null, freeAt: 0, inflight: 0, util: 0,
+      alive: true, killedAt: null, detected: false, lastDrop: -9, lastServe: -9,
+    }
+  },
+
+  receive: (w, id, dot) => {
+    const s = w.nodes[id] as ServerState
+    if (!s.alive || s.queue.length >= s.qmax) return recordDrop(w, dot.to, id)
+    s.queue.push(w.now)
+  },
+
+  step: (w, id) => {
+    const s = w.nodes[id] as ServerState
+    if (!s.alive) return
+    for (let g = 0; g < 40; g++) {
+      if (s.busy && w.now >= s.busy.end) {
+        recordServe(w, id, s.busy.end - s.busy.enq - s.service)
+        s.freeAt = s.busy.end
+        s.busy = null
+      }
+      if (!s.busy && s.queue.length) {
+        const enq = s.queue.shift()!
+        s.busy = { enq, end: Math.max(s.freeAt, enq) + s.service }
+      } else break
+    }
+    s.util += ((s.busy ? 1 : 0) - s.util) * Math.min(1, STEP * 2.5)
+  },
 }
