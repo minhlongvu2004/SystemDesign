@@ -1,0 +1,125 @@
+import { W, H } from '../sim/constants'
+import { EDGE } from '../sim/layout'
+import type { NodeSpec, ServerState, World } from '../sim/types'
+import type { Mood } from './mood'
+import { balancerIcon, face, line, rackIcon, roundRect, text } from './icons'
+import { BALANCER, BANNER_TEXT, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
+
+export interface DrawView {
+  mood: Mood
+  reducedMotion: boolean
+  /** optional line at the top, e.g. "Hidden case 2: Lunch rush" */
+  banner?: string
+}
+
+const RULE_NAMES = { rr: 'round robin', random: 'random', least: 'least busy' } as const
+const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
+const serverWidth = (s: ServerState) => (s.capacity >= 2000 ? 150 : 132)
+
+export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawView): void {
+  ctx.fillStyle = CANVAS_BG
+  ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = GRID_DOT
+  for (let x = 9; x < W; x += 18) for (let y = 9; y < H; y += 18) ctx.fillRect(x, y, 1.4, 1.4)
+  if (view.banner) text(ctx, view.banner, W / 2, 24, '600 13px Inter', BANNER_TEXT)
+
+  const nodes = w.topology.nodes
+  const servers = nodes.filter(n => n.kind === 'server')
+  const routed = new Set(nodes.flatMap(n => n.to ?? []))
+  drawLinks(ctx, w, nodes, routed)
+  if (!servers.length) text(ctx, 'Add a server to get started', 620, H / 2, '13px Inter', FAINT_TEXT)
+
+  for (const n of nodes) {
+    if (n.kind === 'shoppers') drawShoppers(ctx, w, n, view)
+    else if (n.kind === 'balancer') drawBalancer(ctx, w, n)
+    else drawServer(ctx, w, n, view.reducedMotion)
+  }
+
+  for (const d of w.dots) {
+    const t = Math.min(1, d.t)
+    ctx.beginPath()
+    ctx.arc(d.from.x + (d.to.x - d.from.x) * t, d.from.y + (d.to.y - d.from.y) * t, d.kind === 'reply' ? 2.2 : 3.2, 0, Math.PI * 2)
+    ctx.fillStyle = d.color
+    ctx.fill()
+  }
+  for (const f of w.falling) {
+    ctx.globalAlpha = Math.max(0, f.life)
+    ctx.beginPath(); ctx.arc(f.x, f.y, 3.2, 0, Math.PI * 2); ctx.fillStyle = DROP_DOT; ctx.fill()
+    ctx.globalAlpha = 1
+  }
+  text(ctx, '1 dot ≈ 50 req/s', 12, H - 12, '500 10.5px "JetBrains Mono"', FAINT_TEXT, 'left')
+}
+
+function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], routed: Set<string>): void {
+  for (const n of nodes) {
+    const a = w.pos[n.id]
+    for (const id of n.to ?? []) {
+      const b = w.pos[id], target = w.nodes[id]
+      if (!b || !target) continue
+      const x0 = a.x + EDGE[n.kind] + (n.kind === 'shoppers' ? 9 : -4), x1 = b.x - EDGE[w.specs[id].kind] + (target.kind === 'balancer' ? 4 : 0)
+      if (n.kind === 'balancer' && target.kind === 'server') {
+        const hot = w.now - target.lastDrop < 0.6
+        ctx.setLineDash(target.detected ? [5, 5] : [])
+        line(ctx, target.detected || hot ? LINK_BAD : LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.bezierCurveTo(x0 + 82, a.y, x1 - 90, b.y, x1, b.y) })
+        ctx.setLineDash([])
+        if (target.detected) text(ctx, 'health check ✖', (x0 + x1) / 2 + 20, (a.y + b.y) / 2 + 14, '600 11px Inter', '#dc2626')
+      } else {
+        line(ctx, LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.lineTo(x1, b.y) })
+      }
+    }
+  }
+  for (const n of nodes) {
+    if (n.kind === 'server' && !routed.has(n.id)) text(ctx, 'no route here', w.pos[n.id].x - EDGE.server - 70, w.pos[n.id].y, '12px Inter', '#94a3b8')
+  }
+}
+
+function drawShoppers(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, view: DrawView): void {
+  const p = w.pos[n.id], M = MOODS[view.mood]
+  const shake = view.mood === 2 && !view.reducedMotion ? Math.sin(w.now * 38) * 1.3 : 0
+  roundRect(ctx, p.x - 54, p.y - 52, 108, 104, 18, M.fill, M.stroke, 1.4)
+  face(ctx, p.x + shake, p.y - 12, view.mood, M.c)
+  text(ctx, fmt(w.traffic) + ' req/s', p.x, p.y + 32, '600 11px "JetBrains Mono"', M.text)
+  text(ctx, n.label, p.x, p.y + 68, '600 13px Inter', HEADING_TEXT)
+  text(ctx, M.word, p.x, p.y + 85, '600 12px Inter', M.text)
+}
+
+function drawBalancer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
+  const p = w.pos[n.id]
+  roundRect(ctx, p.x - 48, p.y - 38, 96, 76, 16, BALANCER.fill, BALANCER.stroke, 1.2)
+  balancerIcon(ctx, p.x, p.y, BALANCER.icon)
+  text(ctx, 'Balancer', p.x, p.y + 20, '600 13px Inter', BALANCER.text)
+  text(ctx, RULE_NAMES[n.rule ?? 'rr'], p.x, p.y + 52, '11.5px Inter', BALANCER.sub)
+}
+
+function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reducedMotion: boolean): void {
+  const s = w.nodes[n.id] as ServerState, p = w.pos[n.id]
+  const x = p.x - EDGE.server, y = p.y, wd = serverWidth(s)
+  const hot = w.now - s.lastDrop < 0.6
+  const idle = w.now - s.lastServe > 1 && !s.queue.length && !s.busy
+  let st: (typeof SERVER_STATE)[keyof typeof SERVER_STATE] = SERVER_STATE.healthy
+  let sub = `busy ${Math.round(s.util * 100)}%`
+  if (!s.alive) { st = SERVER_STATE.dead; sub = s.detected ? '✖ down (skipped)' : '✖ crashed' }
+  else if (hot) { st = SERVER_STATE.hot; sub = 'overloaded!' }
+  else if (idle) { st = SERVER_STATE.idle; sub = 'idle' }
+  else if (s.util > 0.85) st = SERVER_STATE.busy
+
+  roundRect(ctx, x, y - 26, wd, 52, 12, st.fill, st.stroke, 1.2)
+  rackIcon(ctx, x + 12, y, st.icon)
+  ctx.fillStyle = s.alive ? (n.color ?? '#3b82f6') : '#cbd5e1'
+  ctx.beginPath(); ctx.arc(x + 44, y - 8, 3.5, 0, Math.PI * 2); ctx.fill()
+  text(ctx, n.label, x + 52, y - 8, '600 12.5px Inter', st.text, 'left')
+  roundRect(ctx, x + 40, y + 3, wd - 54, 5, 2.5, st.track)
+  if (s.alive) roundRect(ctx, x + 40, y + 3, (wd - 54) * Math.min(1, s.util), 5, 2.5, st.bar)
+  text(ctx, sub, x + 40, y + 17, '10.5px Inter', st.text, 'left')
+  if (hot && s.alive) {
+    ctx.globalAlpha = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(w.now * 10)
+    ctx.beginPath(); ctx.arc(x + wd - 2, y - 24, 9, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill()
+    text(ctx, '!', x + wd - 2, y - 23.5, '800 12px Inter', '#ffffff')
+    ctx.globalAlpha = 1
+  }
+  const slot = wd / s.qmax, q = s.queue.length
+  for (let k = 0; k < s.qmax; k++) {
+    ctx.fillStyle = k < q ? (q > s.qmax * 0.7 ? QUEUE.high : q > s.qmax * 0.35 ? QUEUE.mid : QUEUE.low) : QUEUE.empty
+    ctx.fillRect(x + k * slot + 1, y + 30, slot - 2, 3)
+  }
+}
