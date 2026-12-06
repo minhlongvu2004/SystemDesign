@@ -32,6 +32,27 @@ export function rackIcon(ctx: Ctx, x: number, y: number, color: string): void {
   line(ctx, color, 2, () => { ctx.moveTo(x + 4, y - 5); ctx.lineTo(x + 14, y - 5); ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + 14, y + 4) })
 }
 
+/** Database: a cylinder (three stacked discs). */
+export function databaseIcon(ctx: Ctx, x: number, y: number, color: string): void {
+  const cx = x + 9, rx = 9, ry = 3.5
+  ctx.beginPath(); ctx.rect(x, y - 11, 18, 22); ctx.fillStyle = '#ffffff'; ctx.fill()
+  line(ctx, color, 2, () => {
+    ctx.ellipse(cx, y - 11, rx, ry, 0, 0, Math.PI * 2)
+    ctx.moveTo(x, y - 11); ctx.lineTo(x, y + 11)
+    ctx.moveTo(x + 18, y - 11); ctx.lineTo(x + 18, y + 11)
+  })
+  line(ctx, color, 2, () => { ctx.ellipse(cx, y, rx, ry, 0, 0, Math.PI) })
+  line(ctx, color, 2, () => { ctx.ellipse(cx, y + 11, rx, ry, 0, 0, Math.PI) })
+}
+
+/** Cache: a lightning bolt (fast answers). */
+export function cacheIcon(ctx: Ctx, cx: number, cy: number, color: string): void {
+  line(ctx, color, 2.4, () => {
+    ctx.moveTo(cx + 3, cy - 12); ctx.lineTo(cx - 6, cy + 1); ctx.lineTo(cx + 1, cy + 1)
+    ctx.lineTo(cx - 3, cy + 12); ctx.lineTo(cx + 6, cy - 2); ctx.lineTo(cx - 1, cy - 2); ctx.closePath()
+  })
+}
+
 /** Load balancer: one line splitting into three arrows. */
 export function balancerIcon(ctx: Ctx, cx: number, cy: number, color: string): void {
   const x = cx - 14, y = cy - 10

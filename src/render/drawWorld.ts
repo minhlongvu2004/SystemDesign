@@ -1,9 +1,9 @@
 import { W, H } from '../sim/constants'
 import { EDGE } from '../sim/layout'
-import type { NodeSpec, ServerState, World } from '../sim/types'
+import type { CacheState, NodeSpec, ServerState, World } from '../sim/types'
 import type { Mood } from './mood'
-import { balancerIcon, face, line, rackIcon, roundRect, text } from './icons'
-import { BALANCER, BANNER_TEXT, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
+import { balancerIcon, cacheIcon, databaseIcon, face, line, rackIcon, roundRect, text } from './icons'
+import { BALANCER, BANNER_TEXT, CACHE, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
 
 export interface DrawView {
   mood: Mood
@@ -32,6 +32,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
   for (const n of nodes) {
     if (n.kind === 'shoppers') drawShoppers(ctx, w, n, view)
     else if (n.kind === 'balancer') drawBalancer(ctx, w, n)
+    else if (n.kind === 'cache') drawCache(ctx, w, n)
     else drawServer(ctx, w, n, view.reducedMotion)
   }
 
@@ -91,6 +92,15 @@ function drawBalancer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): voi
   text(ctx, RULE_NAMES[n.rule ?? 'rr'], p.x, p.y + 52, '11.5px Inter', BALANCER.sub)
 }
 
+function drawCache(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
+  const p = w.pos[n.id], c = w.nodes[n.id] as CacheState
+  const flash = w.now - c.lastHit < 0.12
+  roundRect(ctx, p.x - 46, p.y - 38, 92, 76, 16, CACHE.fill, flash ? CACHE.icon : CACHE.stroke, flash ? 1.8 : 1.2)
+  cacheIcon(ctx, p.x, p.y - 12, CACHE.icon)
+  text(ctx, n.label, p.x, p.y + 14, '600 13px Inter', CACHE.text)
+  text(ctx, `${Math.round(c.hitRate * 100)}% hits`, p.x, p.y + 52, '11.5px Inter', CACHE.sub)
+}
+
 function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reducedMotion: boolean): void {
   const s = w.nodes[n.id] as ServerState, p = w.pos[n.id]
   ctx.font = '600 12.5px Inter'
@@ -105,7 +115,8 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
   else if (s.util > 0.85) st = SERVER_STATE.busy
 
   roundRect(ctx, x, y - 26, wd, 52, 12, st.fill, st.stroke, 1.2)
-  rackIcon(ctx, x + 12, y, st.icon)
+  if (n.kind === 'database') databaseIcon(ctx, x + 12, y, st.icon)
+  else rackIcon(ctx, x + 12, y, st.icon)
   ctx.fillStyle = s.alive ? (n.color ?? '#3b82f6') : '#cbd5e1'
   ctx.beginPath(); ctx.arc(x + 44, y - 8, 3.5, 0, Math.PI * 2); ctx.fill()
   text(ctx, n.label, x + 52, y - 8, '600 12.5px Inter', st.text, 'left')

@@ -9,6 +9,8 @@ export const REQ_PER_DOT = 50
 export const TIMEOUT_S = 0.5
 /** Fixed network time added to every reply. */
 export const NET_MS = 40
+/** Time a cache takes to look up an answer. */
+export const CACHE_S = 0.002
 /** How long a balancer takes to notice a dead server. */
 export const HEALTH_DETECT_S = 1.6
 /** Live stats look back this far. */

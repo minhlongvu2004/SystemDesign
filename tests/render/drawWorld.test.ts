@@ -40,3 +40,26 @@ describe('drawChart', () => {
     expect(() => drawChart(ctx2d(), samples, [0, 25], 760, 120)).not.toThrow()
   })
 })
+
+describe('drawWorld with a cache and a database', () => {
+  it('labels the cache with its hit rate and the database with its load', () => {
+    const w = createWorld({
+      colX: [75, 245, 445, 625],
+      nodes: [
+        { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'] },
+        { id: 'web', kind: 'server', col: 1, label: 'Web server', capacity: 3000, color: '#3b82f6', to: ['cache'] },
+        { id: 'cache', kind: 'cache', col: 2, label: 'Cache', hitRate: 0.75, to: ['db'] },
+        { id: 'db', kind: 'database', col: 3, label: 'Database', capacity: 500, color: '#8b5cf6' },
+      ],
+    }, 1)
+    setTraffic(w, 800)
+    for (let i = 0; i < 240; i++) stepWorld(w)
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    const t = texts(ctx)
+    expect(t).toContain('Cache')
+    expect(t.some(s => /75% hits/.test(s))).toBe(true)
+    expect(t).toContain('Database')
+    expect(t.some(s => /^busy \d+%$/.test(s))).toBe(true)
+  })
+})

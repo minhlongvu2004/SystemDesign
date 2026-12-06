@@ -10,11 +10,11 @@ function travel(from: Vec, to: Vec): number {
 }
 
 /** Send a request dot from one node's right edge to another node's left edge. */
-export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0): void {
+export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0): void {
   const a = w.pos[fromId], b = w.pos[toId]
   const from = { x: a.x + EDGE[w.specs[fromId].kind], y: a.y + jitterY }
   const to = { x: b.x - EDGE[w.specs[toId].kind], y: b.y }
-  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId })
+  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc })
 }
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */
@@ -26,7 +26,7 @@ export function recordServe(w: World, serverId: NodeId, wait: number): void {
   const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
   if (!shop) return
   const a = w.pos[serverId], b = w.pos[shop.id]
-  const from = { x: a.x - EDGE.server, y: a.y + 8 }
+  const from = { x: a.x - EDGE[w.specs[serverId].kind], y: a.y + 8 }
   const to = { x: b.x + EDGE.shoppers, y: b.y + 14 }
   w.dots.push({ from, to, t: 0, dur: travel(from, to), color: REPLY_COLOR, kind: 'reply', target: null, source: null })
 }

@@ -1,7 +1,7 @@
 import type { Rng } from './rng'
 
 export type NodeId = string
-export type BlockKind = 'shoppers' | 'server' | 'balancer'
+export type BlockKind = 'shoppers' | 'server' | 'balancer' | 'cache' | 'database'
 export type BalanceRule = 'rr' | 'random' | 'least'
 
 export interface NodeSpec {
@@ -17,6 +17,8 @@ export interface NodeSpec {
   color?: string
   /** Balancers: how it picks a server. */
   rule?: BalanceRule
+  /** Caches: share of requests answered from the cache (0..1). */
+  hitRate?: number
 }
 
 export interface Topology {
@@ -55,6 +57,8 @@ export interface Dot {
   target: NodeId | null
   /** node that sent it (null for replies) */
   source: NodeId | null
+  /** seconds this request has already spent waiting and being worked on at earlier parts */
+  acc?: number
 }
 
 export interface FallingDot {
@@ -78,9 +82,9 @@ export interface ServerState {
   service: number
   /** most dots that may wait in the queue */
   qmax: number
-  /** enqueue times of waiting dots */
-  queue: number[]
-  busy: { enq: number; end: number } | null
+  /** waiting dots: when each joined the queue, and its time spent at earlier parts */
+  queue: { enq: number; acc: number }[]
+  busy: { enq: number; end: number; acc: number } | null
   freeAt: number
   /** dots travelling towards this server */
   inflight: number
@@ -100,7 +104,17 @@ export interface BalancerState {
   rr: number
 }
 
-export type NodeState = ShoppersState | ServerState | BalancerState
+export interface CacheState {
+  kind: 'cache'
+  hitRate: number
+  /** hit credit: a hit happens each time it reaches 1, so hits are exact and repeatable */
+  credit: number
+  hits: number
+  total: number
+  lastHit: number
+}
+
+export type NodeState = ShoppersState | ServerState | BalancerState | CacheState
 
 export interface World {
   now: number

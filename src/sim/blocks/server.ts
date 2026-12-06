@@ -1,9 +1,12 @@
 import type { BlockBehavior } from './index'
 import { REQ_PER_DOT, STEP, TIMEOUT_S } from '../constants'
-import { recordDrop, recordServe } from '../ops'
+import { IN_COLOR, recordDrop, recordServe, sendRequest } from '../ops'
 import type { ServerState } from '../types'
 
-/** A server: one worker, a first-in-first-out queue, and a time-based queue limit. */
+/**
+ * A server (or database): one worker, a first-in-first-out queue, and a time-based queue limit.
+ * With a next hop (spec.to) it passes finished requests on instead of replying.
+ */
 export const server: BlockBehavior = {
   create: spec => {
     const capacity = spec.capacity ?? 1000
@@ -21,7 +24,7 @@ export const server: BlockBehavior = {
     // a balancer counted this dot as on its way here
     if (dot.source && w.specs[dot.source].kind === 'balancer') s.inflight = Math.max(0, s.inflight - 1)
     if (!s.alive || s.queue.length >= s.qmax) return recordDrop(w, dot.to, id)
-    s.queue.push(w.now)
+    s.queue.push({ enq: w.now, acc: dot.acc ?? 0 })
   },
 
   step: (w, id) => {
@@ -29,13 +32,16 @@ export const server: BlockBehavior = {
     if (!s.alive) return
     for (let g = 0; g < 40; g++) {
       if (s.busy && w.now >= s.busy.end) {
-        recordServe(w, id, w.now - s.busy.enq)
+        const total = s.busy.acc + w.now - s.busy.enq
+        const next = w.specs[id].to?.[0]
+        if (next && w.specs[next]) sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total)
+        else recordServe(w, id, total)
         s.freeAt = s.busy.end
         s.busy = null
       }
       if (!s.busy && s.queue.length) {
-        const enq = s.queue.shift()!
-        s.busy = { enq, end: Math.max(s.freeAt, enq) + s.service }
+        const { enq, acc } = s.queue.shift()!
+        s.busy = { enq, acc, end: Math.max(s.freeAt, enq) + s.service }
       } else break
     }
     s.util += ((s.busy ? 1 : 0) - s.util) * Math.min(1, STEP * 2.5)

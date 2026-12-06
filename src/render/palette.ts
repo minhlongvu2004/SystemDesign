@@ -16,6 +16,8 @@ export const MOODS = [
   { word: 'angry!', c: '#dc2626', fill: '#fff0f0', stroke: '#fca5a5', text: '#b91c1c' },
 ] as const
 
+export const CACHE = { fill: '#ecfeff', stroke: '#a5f3fc', icon: '#0e7490', text: '#155e75', sub: '#5f7189' }
+
 export const BALANCER = { fill: '#f4efff', stroke: '#dccbff', icon: '#7c3aed', text: '#5b21b6', sub: '#5f7189' }
 
 /** Server card colours per state. */
