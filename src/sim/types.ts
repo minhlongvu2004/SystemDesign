@@ -1,0 +1,120 @@
+import type { Rng } from './rng'
+
+export type NodeId = string
+export type BlockKind = 'shoppers' | 'server' | 'balancer'
+export type BalanceRule = 'rr' | 'random' | 'least'
+
+export interface NodeSpec {
+  id: NodeId
+  kind: BlockKind
+  col: number
+  label: string
+  /** Where this node sends requests (shoppers: first entry; balancer: candidates). */
+  to?: NodeId[]
+  /** Servers: requests per second it can handle. */
+  capacity?: number
+  /** Servers: the colour of the requests it handles. */
+  color?: string
+  /** Balancers: how it picks a server. */
+  rule?: BalanceRule
+}
+
+export interface Topology {
+  colX: number[]
+  nodes: NodeSpec[]
+}
+
+export interface Vec {
+  x: number
+  y: number
+}
+
+export type CaseEvent =
+  | { at: number; kind: 'kill'; node: NodeId }
+  | { at: number; kind: 'killBiggestServer' }
+
+export interface LiveStats {
+  /** req/s served over the stats window */
+  served: number
+  /** req/s dropped over the stats window */
+  dropped: number
+  dropPct: number
+  /** average reply time, or null when nothing was served */
+  ms: number | null
+}
+
+export interface Dot {
+  from: Vec
+  to: Vec
+  /** progress 0..1 */
+  t: number
+  dur: number
+  color: string
+  kind: 'request' | 'reply'
+  /** node that receives the dot on arrival (null for replies) */
+  target: NodeId | null
+}
+
+export interface FallingDot {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+}
+
+export type SimEvent = { t: number; type: 'serve'; wait: number } | { t: number; type: 'drop' }
+
+export interface ShoppersState {
+  kind: 'shoppers'
+}
+
+export interface ServerState {
+  kind: 'server'
+  capacity: number
+  /** seconds to serve one dot */
+  service: number
+  /** most dots that may wait in the queue */
+  qmax: number
+  /** enqueue times of waiting dots */
+  queue: number[]
+  busy: { enq: number; end: number } | null
+  freeAt: number
+  /** dots travelling towards this server */
+  inflight: number
+  /** smoothed 0..1 busy fraction */
+  util: number
+  alive: boolean
+  killedAt: number | null
+  /** the balancer has noticed it is dead */
+  detected: boolean
+  lastDrop: number
+  lastServe: number
+}
+
+export interface BalancerState {
+  kind: 'balancer'
+  /** round-robin counter */
+  rr: number
+}
+
+export type NodeState = ShoppersState | ServerState | BalancerState
+
+export interface World {
+  now: number
+  rng: Rng
+  topology: Topology
+  specs: Record<NodeId, NodeSpec>
+  pos: Record<NodeId, Vec>
+  nodes: Record<NodeId, NodeState>
+  dots: Dot[]
+  falling: FallingDot[]
+  /** serve/drop events inside the stats window, oldest first */
+  events: SimEvent[]
+  /** cumulative dots served / dropped since the world was created */
+  counters: { served: number; dropped: number }
+  /** current requests per second */
+  traffic: number
+  nextSpawn: number
+  scheduled: CaseEvent[]
+}

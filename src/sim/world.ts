@@ -1,0 +1,102 @@
+import { HEALTH_DETECT_S, NET_MS, REQ_PER_DOT, STATS_WINDOW_S, STEP } from './constants'
+import { createRng } from './rng'
+import { layout } from './layout'
+import { BLOCKS } from './blocks'
+import { IN_COLOR, sendRequest } from './ops'
+import type { CaseEvent, LiveStats, NodeId, NodeSpec, NodeState, ServerState, Topology, World } from './types'
+
+export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = []): World {
+  const specs: Record<NodeId, NodeSpec> = {}
+  const nodes: Record<NodeId, NodeState> = {}
+  for (const n of t.nodes) {
+    specs[n.id] = n
+    nodes[n.id] = BLOCKS[n.kind].create(n)
+  }
+  return {
+    now: 0, rng: createRng(seed), topology: t, specs, pos: layout(t), nodes,
+    dots: [], falling: [], events: [], counters: { served: 0, dropped: 0 },
+    traffic: 0, nextSpawn: Infinity, scheduled: [...scheduled].sort((a, b) => a.at - b.at),
+  }
+}
+
+const rate = (w: World) => w.traffic / REQ_PER_DOT
+
+export function setTraffic(w: World, reqPerSec: number): void {
+  if (reqPerSec === w.traffic) return
+  w.traffic = reqPerSec
+  w.nextSpawn = rate(w) > 0 ? w.now + w.rng.expo(rate(w)) : Infinity
+}
+
+export function killNode(w: World, id: NodeId): void {
+  const s = w.nodes[id]
+  if (!s || s.kind !== 'server' || !s.alive) return
+  s.alive = false
+  s.killedAt = w.now
+  s.queue.length = 0
+  s.busy = null
+}
+
+function servers(w: World): [NodeId, ServerState][] {
+  return w.topology.nodes.filter(n => n.kind === 'server').map(n => [n.id, w.nodes[n.id] as ServerState])
+}
+
+function fire(w: World, e: CaseEvent): void {
+  if (e.kind === 'kill') return killNode(w, e.node)
+  let best: [NodeId, ServerState] | null = null
+  for (const entry of servers(w)) if (entry[1].alive && (!best || entry[1].capacity > best[1].capacity)) best = entry
+  if (best) killNode(w, best[0])
+}
+
+function spawn(w: World): void {
+  const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
+  const target = shop?.to?.[0]
+  if (!shop || !target || !w.specs[target]) return
+  const color = w.specs[target].kind === 'server' ? (w.specs[target].color ?? IN_COLOR) : IN_COLOR
+  sendRequest(w, shop.id, target, color, (w.rng.next() - 0.5) * 18)
+}
+
+/** Advance the world by exactly one STEP. */
+export function stepWorld(w: World): void {
+  w.now += STEP
+  let guard = 0
+  while (w.nextSpawn <= w.now && guard++ < 500) {
+    spawn(w)
+    w.nextSpawn = rate(w) > 0 ? w.nextSpawn + w.rng.expo(rate(w)) : Infinity
+  }
+  while (w.scheduled.length && w.scheduled[0].at <= w.now) fire(w, w.scheduled.shift()!)
+  for (const [, s] of servers(w)) {
+    if (!s.alive && !s.detected && s.killedAt != null && w.now - s.killedAt > HEALTH_DETECT_S) s.detected = true
+  }
+  for (const n of w.topology.nodes) BLOCKS[n.kind].step?.(w, n.id)
+  const arrived = []
+  for (const d of w.dots) {
+    d.t += STEP / d.dur
+    if (d.t >= 1) arrived.push(d)
+  }
+  w.dots = w.dots.filter(d => d.t < 1)
+  for (const d of arrived) if (d.target) BLOCKS[w.specs[d.target].kind].receive(w, d.target, d)
+  for (const f of w.falling) {
+    f.vy += 420 * STEP
+    f.x += f.vx * STEP
+    f.y += f.vy * STEP
+    f.life -= STEP * 1.1
+  }
+  w.falling = w.falling.filter(f => f.life > 0)
+  const cut = w.now - STATS_WINDOW_S
+  let i = 0
+  while (i < w.events.length && w.events[i].t < cut) i++
+  if (i) w.events.splice(0, i)
+}
+
+export function liveStats(w: World): LiveStats {
+  let sv = 0, dr = 0, wait = 0
+  for (const e of w.events) {
+    if (e.type === 'serve') { sv++; wait += e.wait } else dr++
+  }
+  return {
+    served: sv * REQ_PER_DOT,
+    dropped: dr * REQ_PER_DOT,
+    dropPct: sv + dr ? dr / (sv + dr) : 0,
+    ms: sv ? (wait / sv) * 1000 + NET_MS : null,
+  }
+}
