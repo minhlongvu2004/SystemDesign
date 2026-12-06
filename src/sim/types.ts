@@ -35,6 +35,12 @@ export interface NodeSpec {
   limit?: number
   /** Queues: most jobs held, and how long (s) a job may wait before it's thrown away. */
   maxWait?: number
+  /** Shoppers: when a server turns a request away, try again up to `max` more times, waiting `delayS`
+   *  (doubled each time with `backoff`, randomly 0.5–1.5× with `jitter`). Only the last failure counts.
+   *  `budget`: retries in the last second may be at most this share of new requests in that second. */
+  retry?: { max: number; delayS: number; backoff: boolean; jitter: boolean; budget?: number }
+  /** Shoppers: give up on a request whose reply takes longer than this (seconds). The server still did the work. */
+  timeoutS?: number
   /** Shoppers: share of requests that change data (writes); the rest only read. */
   writeShare?: number
   /** Servers: where writes go (reads follow `to`). */
@@ -57,6 +63,7 @@ export interface Vec {
 
 export type CaseEvent =
   | { at: number; kind: 'kill'; node: NodeId }
+  | { at: number; kind: 'revive'; node: NodeId }
   | { at: number; kind: 'killBiggestServer' }
 
 export interface LiveStats {
@@ -87,9 +94,13 @@ export interface Dot {
   client?: Client
   /** it changes data (a write), so it must reach the primary database */
   write?: boolean
+  /** how many times this request has already been retried */
+  tries?: number
 }
 
 export interface FallingDot {
+  /** it will be tried again (drawn amber, not red) */
+  retry?: boolean
   x: number
   y: number
   vx: number
@@ -113,8 +124,8 @@ export interface ServerState {
   /** most dots that may wait in the queue */
   qmax: number
   /** waiting dots: when each joined the queue, and its time spent at earlier parts */
-  queue: { enq: number; acc: number; client: Client; write: boolean }[]
-  busy: { enq: number; end: number; acc: number; client: Client; write: boolean } | null
+  queue: { enq: number; acc: number; client: Client; write: boolean; tries: number }[]
+  busy: { enq: number; end: number; acc: number; client: Client; write: boolean; tries: number } | null
   freeAt: number
   /** dots travelling towards this server */
   inflight: number
@@ -205,6 +216,12 @@ export interface World {
   /** share of shopper requests that are writes, and the credit that spreads them evenly */
   writeShare: number
   writeCredit: number
+  /** shopper requests waiting to be tried again */
+  retries: { at: number; tries: number; acc: number; write: boolean }[]
+  retriesSent: number
+  /** times of new shopper requests and of scheduled retries in the last second (for the retry budget) */
+  recentNew: number[]
+  recentRetry: number[]
   /** bot requests: never part of shopper stats or grading */
   botCounters: { served: number; dropped: number; blocked: number }
   /** background jobs taken from queues: finished, and thrown away for waiting too long */

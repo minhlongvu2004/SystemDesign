@@ -1,6 +1,6 @@
 import { DOT_MAX_S, DOT_MIN_S, DOT_SPEED } from './constants'
 import { EDGE } from './layout'
-import type { Client, NodeId, ServerState, Vec, World } from './types'
+import type { Client, Dot, NodeId, ServerState, Vec, World } from './types'
 
 export const IN_COLOR = '#64748b'
 export const BOT_COLOR = '#334155'
@@ -22,11 +22,11 @@ export function nextHop(w: World, id: NodeId): NodeId | null {
 }
 
 /** Send a request dot from one node's right edge to another node's left edge. */
-export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper', write = false): void {
+export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper', write = false, tries = 0): void {
   const a = w.pos[fromId], b = w.pos[toId]
   const from = { x: a.x + EDGE[w.specs[fromId].kind], y: a.y + jitterY }
   const to = { x: b.x - EDGE[w.specs[toId].kind], y: b.y }
-  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client, write })
+  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client, write, tries })
 }
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */
@@ -81,4 +81,27 @@ export function recordBlockedBot(w: World, at: Vec): void {
 export function serverOn(w: World, id: NodeId): boolean {
   const s = w.nodes[id]
   return s?.kind === 'server' && s.bootAt != null && s.bootAt <= w.now
+}
+
+export const RETRY_COLOR = '#f59e0b'
+
+/** A server turned a request away: a shopper may try again later (see NodeSpec.retry); otherwise it fails. */
+export function retryOrDrop(w: World, at: Vec, serverId: NodeId, dot: Pick<Dot, 'acc' | 'tries' | 'write' | 'client'>): void {
+  const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
+  const r = shop?.retry, tries = dot.tries ?? 0
+  if (!r || (dot.client ?? 'shopper') !== 'shopper' || tries >= r.max) return recordDrop(w, at, serverId, dot.client ?? 'shopper')
+  if (r.budget != null) {
+    const cut = w.now - 1
+    while (w.recentNew.length && w.recentNew[0] < cut) w.recentNew.shift()
+    while (w.recentRetry.length && w.recentRetry[0] < cut) w.recentRetry.shift()
+    if (w.recentRetry.length >= r.budget * w.recentNew.length) return recordDrop(w, at, serverId, 'shopper') // over the retry budget
+    w.recentRetry.push(w.now)
+  }
+  const s = w.nodes[serverId]
+  if (s.kind === 'server') s.lastDrop = w.now
+  let delay = r.delayS * (r.backoff ? 2 ** tries : 1)
+  if (r.jitter) delay *= 0.5 + w.rng.next()
+  // the timeout is per attempt, so a retry starts its clock again (its reply time counts only this last attempt)
+  w.retries.push({ at: w.now + delay, tries: tries + 1, acc: 0, write: dot.write === true })
+  w.falling.push({ x: at.x, y: at.y, vx: -20 - w.rng.next() * 30, vy: -40, life: 0.6, retry: true })
 }

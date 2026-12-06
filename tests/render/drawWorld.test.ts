@@ -193,3 +193,19 @@ describe('drawWorld with autoscaling', () => {
     expect(t).toContain('least busy · autoscaling')
   })
 })
+
+describe('drawWorld with retries', () => {
+  it('draws a request that will be retried in amber, and labels retries waiting', () => {
+    const w = createWorld({ colX: [100, 420], nodes: [
+      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['s'], retry: { max: 3, delayS: 0.5, backoff: true, jitter: true } },
+      { id: 's', kind: 'server', col: 1, label: 'Server', capacity: 2000, color: '#3b82f6' },
+    ] }, 1)
+    w.falling.push({ x: 100, y: 100, vx: 0, vy: 0, life: 1, retry: true })
+    w.retries.push({ at: 1, tries: 1, acc: 0, write: false }, { at: 1, tries: 1, acc: 0, write: false })
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    const fills = (ctx as unknown as { __getEvents(): { type: string; props: { value?: string } }[] }).__getEvents().filter(e => e.type === 'fillStyle').map(e => e.props.value)
+    expect(fills).toContain('#f59e0b')
+    expect(texts(ctx)).toContain('↻ 2 retrying')
+  })
+})

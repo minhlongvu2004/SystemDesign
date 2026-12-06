@@ -2,7 +2,7 @@ import { HEALTH_DETECT_S, NET_MS, REQ_PER_DOT, STATS_WINDOW_S, STEP } from './co
 import { createRng } from './rng'
 import { layout } from './layout'
 import { BLOCKS } from './blocks'
-import { BOT_COLOR, IN_COLOR, nextHop, recordDrop, sendRequest } from './ops'
+import { BOT_COLOR, IN_COLOR, RETRY_COLOR, nextHop, recordDrop, sendRequest } from './ops'
 import type { CaseEvent, LiveStats, NodeId, NodeSpec, NodeState, ServerState, Topology, World } from './types'
 
 export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = []): World {
@@ -21,6 +21,7 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
     botTraffic: 0, botClients: 1, nextBotSpawn: Infinity,
     shopperPerClient: t.nodes.find(n => n.kind === 'shoppers')?.perClient ?? 3,
     writeShare: t.nodes.find(n => n.kind === 'shoppers')?.writeShare ?? 0, writeCredit: 0,
+    retries: [], retriesSent: 0, recentNew: [], recentRetry: [],
     botCounters: { served: 0, dropped: 0, blocked: 0 },
     jobCounters: { done: 0, expired: 0 },
   }
@@ -68,6 +69,11 @@ function servers(w: World): [NodeId, ServerState][] {
 
 function fire(w: World, e: CaseEvent): void {
   if (e.kind === 'kill') return killNode(w, e.node)
+  if (e.kind === 'revive') {
+    const s = w.nodes[e.node]
+    if (s && (s.kind === 'server' || s.kind === 'balancer')) Object.assign(s, { alive: true, killedAt: null, detected: false })
+    return
+  }
   let best: [NodeId, ServerState] | null = null
   for (const entry of servers(w)) if (entry[1].alive && (!best || entry[1].capacity > best[1].capacity)) best = entry
   if (best) killNode(w, best[0])
@@ -88,6 +94,7 @@ function spawn(w: World): void {
     w.writeCredit += w.writeShare
     if (w.writeCredit >= 1 - 1e-9) { w.writeCredit -= 1; write = true }
   }
+  if (shop.retry?.budget != null) w.recentNew.push(w.now)
   sendRequest(w, shop.id, target, color, (w.rng.next() - 0.5) * 18, 0, 'shopper', write)
 }
 
@@ -112,6 +119,19 @@ export function stepWorld(w: World): void {
     w.nextBotSpawn = w.botTraffic > 0 ? w.nextBotSpawn + w.rng.expo(w.botTraffic / REQ_PER_DOT) : Infinity
   }
   while (w.scheduled.length && w.scheduled[0].at <= w.now) fire(w, w.scheduled.shift()!)
+  if (w.retries.length) {
+    const due = w.retries.filter(r => r.at <= w.now)
+    if (due.length) {
+      w.retries = w.retries.filter(r => r.at > w.now)
+      const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
+      for (const r of due) {
+        const target = shop ? nextHop(w, shop.id) : null
+        if (!shop || !target) { recordDrop(w, w.pos[shop?.id ?? Object.keys(w.pos)[0]]); continue }
+        w.retriesSent++
+        sendRequest(w, shop.id, target, RETRY_COLOR, (w.rng.next() - 0.5) * 18, r.acc, 'shopper', r.write, r.tries)
+      }
+    }
+  }
   for (const s of Object.values(w.nodes)) {
     if ((s.kind === 'server' || s.kind === 'balancer') && !s.alive && !s.detected && s.killedAt != null && w.now - s.killedAt > HEALTH_DETECT_S) s.detected = true
   }

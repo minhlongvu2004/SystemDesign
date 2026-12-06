@@ -1,3 +1,4 @@
+import { RETRY_COLOR } from '../sim/ops'
 import { W, H } from '../sim/constants'
 import { EDGE } from '../sim/layout'
 import type { BalancerState, CacheState, LimiterState, NodeSpec, QueueState, ServerState, World } from '../sim/types'
@@ -52,9 +53,11 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
   for (const f of w.falling) {
     ctx.globalAlpha = Math.max(0, f.life)
     if (f.blocked) { ctx.fillStyle = BOT.blocked; ctx.fillRect(f.x - 3, f.y - 3, 6, 6) }
-    else { ctx.beginPath(); ctx.arc(f.x, f.y, 3.2, 0, Math.PI * 2); ctx.fillStyle = DROP_DOT; ctx.fill() }
+    else { ctx.beginPath(); ctx.arc(f.x, f.y, 3.2, 0, Math.PI * 2); ctx.fillStyle = f.retry ? RETRY_COLOR : DROP_DOT; ctx.fill() }
     ctx.globalAlpha = 1
   }
+  const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
+  if (shop?.retry && w.retries.length) text(ctx, `↻ ${w.retries.length} retrying`, w.pos[shop.id].x, w.pos[shop.id].y - 66, '600 11px Inter', RETRY_COLOR)
   text(ctx, '1 dot ≈ 50 req/s', 12, H - 12, '500 10.5px "JetBrains Mono"', FAINT_TEXT, 'left')
 }
 

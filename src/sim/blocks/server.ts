@@ -1,6 +1,6 @@
 import type { BlockBehavior } from './index'
 import { REQ_PER_DOT, STEP, TIMEOUT_S } from '../constants'
-import { IN_COLOR, nextHop, recordDrop, recordServe, sendRequest } from '../ops'
+import { IN_COLOR, nextHop, recordDrop, recordServe, retryOrDrop, sendRequest } from '../ops'
 import type { ServerState } from '../types'
 
 /**
@@ -24,8 +24,8 @@ export const server: BlockBehavior = {
     // a balancer counted this dot as on its way here
     if (dot.source && (w.specs[dot.source].kind === 'balancer' || w.specs[dot.source].kind === 'queue')) s.inflight = Math.max(0, s.inflight - 1)
     const client = dot.client ?? 'shopper'
-    if (!s.alive || s.queue.length >= s.qmax) return recordDrop(w, dot.to, id, client)
-    s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client, write: dot.write === true })
+    if (!s.alive || s.queue.length >= s.qmax) return retryOrDrop(w, dot.to, id, dot)
+    s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client, write: dot.write === true, tries: dot.tries ?? 0 })
   },
 
   step: (w, id) => {
@@ -36,15 +36,17 @@ export const server: BlockBehavior = {
         const total = s.busy.acc + w.now - s.busy.enq
         const wt = w.specs[id].writeTo
         const next = s.busy.write && wt && w.specs[wt] ? wt : nextHop(w, id)
-        if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total, s.busy.client, s.busy.write); s.lastServe = w.now }
+        const timeout = w.topology.nodes.find(n => n.kind === 'shoppers')?.timeoutS
+        if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total, s.busy.client, s.busy.write, s.busy.tries); s.lastServe = w.now }
         else if (w.specs[id].to?.length) recordDrop(w, w.pos[id], id, s.busy.client) // everything after it is down
+        else if (timeout != null && s.busy.client === 'shopper' && total > timeout) retryOrDrop(w, w.pos[id], id, { ...s.busy, acc: total }) // the shopper gave up: wasted work
         else recordServe(w, id, total, s.busy.client)
         s.freeAt = s.busy.end
         s.busy = null
       }
       if (!s.busy && s.queue.length) {
-        const { enq, acc, client, write } = s.queue.shift()!
-        s.busy = { enq, acc, client, write, end: Math.max(s.freeAt, enq) + s.service }
+        const { enq, acc, client, write, tries } = s.queue.shift()!
+        s.busy = { enq, acc, client, write, tries, end: Math.max(s.freeAt, enq) + s.service }
       } else break
     }
     s.util += ((s.busy ? 1 : 0) - s.util) * Math.min(1, STEP * 2.5)
