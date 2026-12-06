@@ -5,31 +5,36 @@ import { designCost } from './designs'
 import { burst, fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 700
+const BUDGET = 900
 const CAP = 1000
+const MEDIUM_CAP = 2000
 const NAMES = 'ABCDEF'
 
 const parts: PartDef[] = [
-  { type: 'count', id: 'servers', icon: '🖥', label: 'Server', spec: '$100/mo · ~1,000 req/s', price: 100, max: 6 },
+  { type: 'count', id: 'servers', icon: '🖥', label: 'Small server', spec: '$100/mo · ~1,000 req/s', price: 100, max: 6 },
+  { type: 'count', id: 'medium', icon: '🗄', label: 'Medium server', spec: '$190/mo · ~2,000 req/s', price: 190, max: 6 },
   { type: 'toggle', id: 'standbyLb', icon: '⚖️', label: 'Standby load balancer', spec: '$50/mo · takes over if the main one dies', price: 50 },
   { type: 'toggle', id: 'standbyDb', icon: '🛢', label: 'Standby database', spec: '$150/mo · a kept-up-to-date copy', price: 150 },
 ]
 
 /** Shoppers → load balancer (+ standby) → servers → database (+ standby). */
-function shop(n: number, standbyLb: boolean, standbyDb: boolean): Topology {
-  const ids = Array.from({ length: n }, (_, i) => `s${i}`)
+function shop(servers: number | number[], standbyLb: boolean, standbyDb: boolean): Topology {
+  const caps = typeof servers === 'number' ? Array<number>(servers).fill(CAP) : servers
+  const ids = caps.map((_, i) => `s${i}`)
   const dbs = standbyDb ? ['db', 'db2'] : ['db']
   const nodes: NodeSpec[] = [
     { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: standbyLb ? ['lb', 'lb2'] : ['lb'] },
     { id: 'lb', kind: 'balancer', col: 1, label: 'Load balancer', rule: 'rr', to: ids, y: standbyLb ? 135 : undefined },
     ...(standbyLb ? [{ id: 'lb2', kind: 'balancer' as const, col: 1, label: 'Standby balancer', rule: 'rr' as const, to: ids, y: 290 }] : []),
-    ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 2, label: `Server ${NAMES[i]}`, capacity: CAP, color: SERVER_COLORS[i], to: dbs })),
+    ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 2, label: `${caps[i] > CAP ? 'Medium server' : 'Server'} ${NAMES[i]}`, capacity: caps[i], color: SERVER_COLORS[i], to: dbs })),
     { id: 'db', kind: 'database', col: 3, label: 'Database', capacity: 6000, color: '#8b5cf6' },
     ...(standbyDb ? [{ id: 'db2', kind: 'database' as const, col: 3, label: 'Standby DB', capacity: 6000, color: '#8b5cf6' }] : []),
   ]
   return { colX: [70, 225, 425, 640], nodes }
 }
-const topology = (d: Design) => shop(Number(d.servers), d.standbyLb === true, d.standbyDb === true)
+/** Medium servers first: the cases kill Server A and then B, so the biggest machines are the ones that die. */
+const capsOf = (d: Design) => [...Array(Number(d.medium ?? 0)).fill(MEDIUM_CAP), ...Array(Number(d.servers)).fill(CAP)] as number[]
+const topology = (d: Design) => shop(capsOf(d), d.standbyLb === true, d.standbyDb === true)
 
 const kill = (at: number, node: string): CaseEvent => ({ at, kind: 'kill', node })
 const peak = (t: number) => Math.min(1, t) * 2400 * burst(t)
@@ -168,13 +173,15 @@ export const failover: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { servers: 4, standbyLb: false, standbyDb: false },
+    start: { servers: 4, medium: 0, standbyLb: false, standbyDb: false },
     topology,
-    isEmpty: d => Number(d.servers) === 0,
+    group: { parts: ['servers', 'medium'], max: 6 },
+    isEmpty: d => capsOf(d).length === 0,
     describe: d => {
-      const n = Number(d.servers)
+      const small = Number(d.servers), med = Number(d.medium ?? 0), n = small + med
+      const counts = [small ? `${small} small` : '', med ? `${med} medium` : ''].filter(Boolean).join(' + ')
       const extras = [d.standbyLb ? 'standby load balancer' : '', d.standbyDb ? 'standby database' : ''].filter(Boolean)
-      return `${n} server${n === 1 ? '' : 's'}${extras.length ? ' + ' + extras.join(' + ') : ', no standbys'} · $${designCost(parts, d)}/mo`
+      return `${counts} server${n === 1 ? '' : 's'}${extras.length ? ' + ' + extras.join(' + ') : ', no standbys'} · $${designCost(parts, d)}/mo`
     },
     practice: { min: 100, max: 600, step: 100, start: 300, note: 'Practice runs have no crashes in them: only the hidden cases do.' },
     examples: steadyExamples([200, 400, 600]),
@@ -184,14 +191,15 @@ export const failover: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 6,
+    best: { servers: 5, medium: 0, standbyLb: true, standbyDb: true },
     hint: (d, failedAt) => {
-      const c = hidden[failedAt], n = Number(d.servers)
+      const c = hidden[failedAt], caps = capsOf(d), total = caps.reduce((a, x) => a + x, 0)
       const killed = c.events?.filter(e => e.kind === 'kill' && e.node.startsWith('s')).length ?? 0
       if (c.events?.some(e => e.kind === 'kill' && e.node === 'lb') && !d.standbyLb)
         return 'Your only load balancer died, and shoppers had nowhere else to go. Even a load balancer can be a single point of failure.'
       if (c.events?.some(e => e.kind === 'kill' && e.node === 'db') && !d.standbyDb)
         return 'Your only database died, and every server needs it to answer. Nothing could be served until it came back.'
-      const rest = (n - killed) * CAP
+      const rest = caps.slice(killed).reduce((a, x) => a + x, 0)
       if (killed && rest < c.need * 1.15)
         return (
           <>
@@ -201,7 +209,7 @@ export const failover: Lesson = {
         )
       return (
         <>
-          This case needs about <b>{fmt(c.need)} req/s</b>, and your servers handle about <b>{fmt(n * CAP)}</b>.
+          This case needs about <b>{fmt(c.need)} req/s</b>, and your servers handle about <b>{fmt(total)}</b>.
         </>
       )
     },
@@ -211,7 +219,7 @@ export const failover: Lesson = {
     intro: <>Reliability is arithmetic too: how many servers the traffic needs, plus how many failures you must survive, plus the backups.</>,
     scenario: (
       <>
-        📈 Peak <b>2,400 req/s</b> · bursts <b>+10%</b> · servers handle <b>1,000 req/s</b> for <b>$100</b> · survive <b>2 server failures</b> ·
+        📈 Peak <b>2,400 req/s</b> · bursts <b>+10%</b> · servers handle <b>1,000 req/s</b> for <b>$100</b> (or <b>2,000 for $190</b>, but then the one that dies takes more with it) · survive <b>2 server failures</b> ·
         standby load balancer <b>$50</b> · standby database <b>$150</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
@@ -234,10 +242,10 @@ export const failover: Lesson = {
       },
       {
         id: 'total', label: 'Monthly total', formula: 'servers + standbys', unit: '$', answer: 700, accept: v => v === 700,
-        hint: () => '$500 + $200.', note: 'Exactly the $700 budget ✓',
+        hint: () => '$500 + $200.', note: 'The cheapest design that survives every crash. Bigger servers or more spares pass too, but cost more ✓',
       },
     ],
-    plan: { servers: 5, standbyLb: true, standbyDb: true },
+    plan: { servers: 5, medium: 0, standbyLb: true, standbyDb: true },
     planText: '5 servers + a standby load balancer + a standby database, $700/mo.',
   },
 
