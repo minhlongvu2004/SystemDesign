@@ -4,9 +4,9 @@ import { SERVER_COLORS } from '../render/palette'
 import { designCost } from './designs'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 500
-const CAP = { small: 1000, big: 3000 } as const
-const PRICE = { small: 100, big: 300, lb: 50 } as const
+const BUDGET = 700
+const CAP = { small: 1000, medium: 2000, big: 3000 } as const
+const PRICE = { small: 100, medium: 200, big: 300, lb: 50 } as const
 const NAMES = 'ABCDEF'
 const RULE_LABEL: Record<string, string> = { rr: 'Round robin', random: 'Random', least: 'Least busy' }
 const COLS = [80, 320, 620]
@@ -14,6 +14,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
 
 const parts: PartDef[] = [
   { type: 'count', id: 'small', icon: '🖥', label: 'Small server', spec: `$${PRICE.small}/mo · ~1,000 req/s`, price: PRICE.small, max: 6 },
+  { type: 'count', id: 'medium', icon: '🖥', label: 'Medium server', spec: `$${PRICE.medium}/mo · ~2,000 req/s`, price: PRICE.medium, max: 6 },
   { type: 'count', id: 'big', icon: '🗄', label: 'Big server', spec: `$${PRICE.big}/mo · ~3,000 req/s`, price: PRICE.big, max: 6 },
   { type: 'toggle', id: 'lb', icon: '⚖️', label: 'Load balancer', spec: `$${PRICE.lb}/mo`, price: PRICE.lb },
   {
@@ -23,13 +24,13 @@ const parts: PartDef[] = [
 ]
 
 type Kind = keyof typeof CAP
-const kinds = (d: Design): Kind[] => [...Array(Number(d.small)).fill('small'), ...Array(Number(d.big)).fill('big')]
+const kinds = (d: Design): Kind[] => [...Array(Number(d.small)).fill('small'), ...Array(Number(d.medium ?? 0)).fill('medium'), ...Array(Number(d.big)).fill('big')]
 
 /** Shoppers → (balancer) → servers. Smalls first, then bigs, named A–F. */
 function topology(d: Design): Topology {
   const servers: NodeSpec[] = kinds(d).map((k, i) => ({
     id: `s${i}`, kind: 'server', col: 2, capacity: CAP[k], color: SERVER_COLORS[i],
-    label: `${k === 'big' ? 'Big server' : 'Server'} ${NAMES[i]}`,
+    label: `${k === 'big' ? 'Big server' : k === 'medium' ? 'Medium server' : 'Server'} ${NAMES[i]}`,
   }))
   if (d.lb) {
     return {
@@ -44,7 +45,7 @@ function topology(d: Design): Topology {
   return { colX: COLS, nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: servers.length ? [servers[0].id] : [] }, ...servers] }
 }
 
-const smalls = (n: number, lb: boolean, rule = 'rr') => topology({ small: n, big: 0, lb, rule })
+const smalls = (n: number, lb: boolean, rule = 'rr') => topology({ small: n, medium: 0, big: 0, lb, rule })
 
 function capacity(d: Design): number {
   const l = kinds(d)
@@ -173,13 +174,14 @@ export const loadBalancing: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { small: 1, big: 0, lb: false, rule: 'rr' },
-    group: { parts: ['small', 'big'], max: 6 },
+    start: { small: 1, medium: 0, big: 0, lb: false, rule: 'rr' },
+    group: { parts: ['small', 'medium', 'big'], max: 6 },
     topology,
-    isEmpty: d => Number(d.small) + Number(d.big) === 0,
+    isEmpty: d => Number(d.small) + Number(d.medium) + Number(d.big) === 0,
     describe: d => {
-      const s = Number(d.small), b = Number(d.big)
-      const servers = `${s ? s + ' small' : ''}${s && b ? ' + ' : ''}${b ? b + ' big' : ''} server${s + b > 1 ? 's' : ''}`
+      const counts = [[Number(d.small), 'small'], [Number(d.medium), 'medium'], [Number(d.big), 'big']].filter(([n]) => n).map(([n, k]) => `${n} ${k}`)
+      const total = Number(d.small) + Number(d.medium) + Number(d.big)
+      const servers = `${counts.join(' + ')} server${total > 1 ? 's' : ''}`
       const lb = d.lb ? ` + load balancer (${RULE_LABEL[String(d.rule)].toLowerCase()})` : ', no load balancer'
       return `${servers}${lb} · $${designCost(parts, d)}/mo`
     },
@@ -191,8 +193,9 @@ export const loadBalancing: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 3,
+    best: { small: 4, medium: 0, big: 0, lb: true, rule: 'rr' },
     hint: (d, failedAt) => {
-      const c = hidden[failedAt], n = Number(d.small) + Number(d.big), cap = capacity(d)
+      const c = hidden[failedAt], n = Number(d.small) + Number(d.medium ?? 0) + Number(d.big), cap = capacity(d)
       if (n > 1 && !d.lb) return 'Your extra servers sat idle. Shoppers only know one address, so something has to spread the traffic.'
       if (c.events?.length) {
         const l = kinds(d)
@@ -204,7 +207,7 @@ export const loadBalancing: Lesson = {
           </>
         )
       }
-      if (d.lb && Number(d.small) && Number(d.big) && d.rule === 'rr')
+      if (d.lb && new Set(kinds(d)).size > 1 && d.rule === 'rr')
         return (
           <>
             Round robin gives every server the <b>same share</b>, even the small ones. Is there a rule that sends more to whoever has room?
@@ -259,10 +262,10 @@ export const loadBalancing: Lesson = {
       },
       {
         id: 'cost', label: 'Monthly cost', formula: 'servers × $100 + $50 load balancer', unit: '$', answer: 450, accept: v => v === 450,
-        hint: () => '4 × $100, plus $50 for the load balancer.', note: 'Within the $500 budget ✓',
+        hint: () => '4 × $100, plus $50 for the load balancer.', note: 'The cheapest design that survives the crash. More servers pass too, but cost more ✓',
       },
     ],
-    plan: { small: 4, big: 0, lb: true },
+    plan: { small: 4, medium: 0, big: 0, lb: true, rule: 'rr' },
     planText: '4 small servers + a load balancer, $450/mo.',
   },
 
