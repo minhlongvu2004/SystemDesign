@@ -23,8 +23,9 @@ export const server: BlockBehavior = {
     const s = w.nodes[id] as ServerState
     // a balancer counted this dot as on its way here
     if (dot.source && w.specs[dot.source].kind === 'balancer') s.inflight = Math.max(0, s.inflight - 1)
-    if (!s.alive || s.queue.length >= s.qmax) return recordDrop(w, dot.to, id)
-    s.queue.push({ enq: w.now, acc: dot.acc ?? 0 })
+    const client = dot.client ?? 'shopper'
+    if (!s.alive || s.queue.length >= s.qmax) return recordDrop(w, dot.to, id, client)
+    s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client })
   },
 
   step: (w, id) => {
@@ -34,14 +35,14 @@ export const server: BlockBehavior = {
       if (s.busy && w.now >= s.busy.end) {
         const total = s.busy.acc + w.now - s.busy.enq
         const next = w.specs[id].to?.[0]
-        if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total); s.lastServe = w.now }
-        else recordServe(w, id, total)
+        if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total, s.busy.client); s.lastServe = w.now }
+        else recordServe(w, id, total, s.busy.client)
         s.freeAt = s.busy.end
         s.busy = null
       }
       if (!s.busy && s.queue.length) {
-        const { enq, acc } = s.queue.shift()!
-        s.busy = { enq, acc, end: Math.max(s.freeAt, enq) + s.service }
+        const { enq, acc, client } = s.queue.shift()!
+        s.busy = { enq, acc, client, end: Math.max(s.freeAt, enq) + s.service }
       } else break
     }
     s.util += ((s.busy ? 1 : 0) - s.util) * Math.min(1, STEP * 2.5)

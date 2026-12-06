@@ -1,9 +1,9 @@
 import { W, H } from '../sim/constants'
 import { EDGE } from '../sim/layout'
-import type { CacheState, NodeSpec, ServerState, World } from '../sim/types'
+import type { CacheState, LimiterState, NodeSpec, ServerState, World } from '../sim/types'
 import type { Mood } from './mood'
-import { balancerIcon, cacheIcon, databaseIcon, face, line, rackIcon, roundRect, text } from './icons'
-import { BALANCER, BANNER_TEXT, CACHE, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
+import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
+import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
 
 export interface DrawView {
   mood: Mood
@@ -33,19 +33,24 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
     if (n.kind === 'shoppers') drawShoppers(ctx, w, n, view)
     else if (n.kind === 'balancer') drawBalancer(ctx, w, n)
     else if (n.kind === 'cache') drawCache(ctx, w, n)
+    else if (n.kind === 'bots') drawBot(ctx, w, n)
+    else if (n.kind === 'limiter') drawLimiter(ctx, w, n)
     else drawServer(ctx, w, n, view.reducedMotion)
   }
 
   for (const d of w.dots) {
     const t = Math.min(1, d.t)
-    ctx.beginPath()
-    ctx.arc(d.from.x + (d.to.x - d.from.x) * t, d.from.y + (d.to.y - d.from.y) * t, d.kind === 'reply' ? 2.2 : 3.2, 0, Math.PI * 2)
+    const x = d.from.x + (d.to.x - d.from.x) * t, y = d.from.y + (d.to.y - d.from.y) * t
     ctx.fillStyle = d.color
+    if (d.client === 'bot') { ctx.fillRect(x - 3, y - 3, 6, 6); continue }
+    ctx.beginPath()
+    ctx.arc(x, y, d.kind === 'reply' ? 2.2 : 3.2, 0, Math.PI * 2)
     ctx.fill()
   }
   for (const f of w.falling) {
     ctx.globalAlpha = Math.max(0, f.life)
-    ctx.beginPath(); ctx.arc(f.x, f.y, 3.2, 0, Math.PI * 2); ctx.fillStyle = DROP_DOT; ctx.fill()
+    if (f.blocked) { ctx.fillStyle = BOT.blocked; ctx.fillRect(f.x - 3, f.y - 3, 6, 6) }
+    else { ctx.beginPath(); ctx.arc(f.x, f.y, 3.2, 0, Math.PI * 2); ctx.fillStyle = DROP_DOT; ctx.fill() }
     ctx.globalAlpha = 1
   }
   text(ctx, '1 dot ≈ 50 req/s', 12, H - 12, '500 10.5px "JetBrains Mono"', FAINT_TEXT, 'left')
@@ -90,6 +95,23 @@ function drawBalancer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): voi
   balancerIcon(ctx, p.x, p.y, BALANCER.icon)
   text(ctx, 'Balancer', p.x, p.y + 20, '600 13px Inter', BALANCER.text)
   text(ctx, RULE_NAMES[n.rule ?? 'rr'], p.x, p.y + 52, '11.5px Inter', BALANCER.sub)
+}
+
+function drawBot(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
+  const p = w.pos[n.id]
+  roundRect(ctx, p.x - 54, p.y - 44, 108, 88, 18, BOT.fill, BOT.stroke, 1.4)
+  botIcon(ctx, p.x, p.y - 14, BOT.icon)
+  text(ctx, fmt(w.botTraffic) + ' req/s', p.x, p.y + 18, '600 11px "JetBrains Mono"', BOT.text)
+  text(ctx, w.botClients > 1 ? `${w.botClients} bots` : n.label, p.x, p.y + 34, '600 12px Inter', BOT.text)
+}
+
+function drawLimiter(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
+  const p = w.pos[n.id], l = w.nodes[n.id] as LimiterState
+  const flash = w.now - l.lastBlock < 0.12
+  roundRect(ctx, p.x - 52, p.y - 38, 104, 76, 16, LIMITER.fill, flash ? LIMITER.icon : LIMITER.stroke, flash ? 1.8 : 1.2)
+  limiterIcon(ctx, p.x, p.y - 12, LIMITER.icon)
+  text(ctx, n.label, p.x, p.y + 16, '600 12.5px Inter', LIMITER.text)
+  text(ctx, `${fmt(l.limit)} req/s each`, p.x, p.y + 52, '11.5px Inter', LIMITER.sub)
 }
 
 function drawCache(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {

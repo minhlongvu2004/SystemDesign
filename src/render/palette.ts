@@ -18,6 +18,9 @@ export const MOODS = [
 
 export const CACHE = { fill: '#ecfeff', stroke: '#a5f3fc', icon: '#0e7490', text: '#155e75', sub: '#5f7189' }
 
+export const BOT = { fill: '#f1f5f9', stroke: '#cbd5e1', icon: '#334155', text: '#334155', blocked: '#94a3b8' }
+export const LIMITER = { fill: '#fff7ed', stroke: '#fed7aa', icon: '#c2410c', text: '#9a3412', sub: '#5f7189' }
+
 export const BALANCER = { fill: '#f4efff', stroke: '#dccbff', icon: '#7c3aed', text: '#5b21b6', sub: '#5f7189' }
 
 /** Server card colours per state. */

@@ -45,6 +45,26 @@ export function databaseIcon(ctx: Ctx, x: number, y: number, color: string): voi
   line(ctx, color, 2, () => { ctx.ellipse(cx, y + 11, rx, ry, 0, 0, Math.PI) })
 }
 
+/** Bot: a square robot head with an antenna. */
+export function botIcon(ctx: Ctx, cx: number, cy: number, color: string): void {
+  roundRect(ctx, cx - 13, cy - 9, 26, 20, 4, '#ffffff', color, 2.2)
+  line(ctx, color, 2.2, () => { ctx.moveTo(cx, cy - 9); ctx.lineTo(cx, cy - 15) })
+  ctx.beginPath(); ctx.arc(cx, cy - 16, 2.4, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill()
+  ctx.fillRect(cx - 7, cy - 2, 4, 4); ctx.fillRect(cx + 3, cy - 2, 4, 4)
+  line(ctx, color, 2, () => { ctx.moveTo(cx - 5, cy + 6); ctx.lineTo(cx + 5, cy + 6) })
+}
+
+/** Rate limiter: a gate (a post with a barrier arm). */
+export function limiterIcon(ctx: Ctx, cx: number, cy: number, color: string): void {
+  line(ctx, color, 2.4, () => {
+    ctx.moveTo(cx - 12, cy + 12); ctx.lineTo(cx - 12, cy - 10)
+    ctx.moveTo(cx - 12, cy - 6); ctx.lineTo(cx + 14, cy - 6)
+    ctx.moveTo(cx - 4, cy - 6); ctx.lineTo(cx - 4, cy - 2)
+    ctx.moveTo(cx + 5, cy - 6); ctx.lineTo(cx + 5, cy - 2)
+    ctx.moveTo(cx - 17, cy + 12); ctx.lineTo(cx - 7, cy + 12)
+  })
+}
+
 /** Cache: a lightning bolt (fast answers). */
 export function cacheIcon(ctx: Ctx, cx: number, cy: number, color: string): void {
   line(ctx, color, 2.4, () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { H, STEP, W } from '../sim/constants'
-import { createWorld, liveStats, setTraffic as setWorldTraffic, stepWorld } from '../sim/world'
+import { createShownWorld, createWorld, liveStats, setTraffic as setWorldTraffic, stepWorld } from '../sim/world'
 import { gradeAll, startRun as beginRun, stepRun, type Run, type RunOptions } from '../sim/runner'
 import type { CaseEvent, LiveStats, Topology, World } from '../sim/types'
 import { drawWorld } from '../render/drawWorld'
@@ -81,7 +81,7 @@ export function useSimulation(): SimController {
 
   const show = useCallback((t: Topology, o: ShowOptions = {}) => {
     runRef.current = null
-    world.current = createWorld(t, o.seed ?? 1, o.events)
+    world.current = createShownWorld(t, o.seed ?? 1, o.events)
     if (o.traffic) setWorldTraffic(world.current, o.traffic)
     setRun(null)
   }, [])

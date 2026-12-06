@@ -63,3 +63,27 @@ describe('drawWorld with a cache and a database', () => {
     expect(t.some(s => /^busy \d+%$/.test(s))).toBe(true)
   })
 })
+
+describe('drawWorld with a bot and a rate limiter', () => {
+  it('labels the bot with its traffic and the limiter with its limit', async () => {
+    const { createShownWorld } = await import('../../src/sim/world')
+    const w = createShownWorld({
+      colX: [90, 330, 600],
+      nodes: [
+        { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['rl'], y: 130 },
+        { id: 'bot', kind: 'bots', col: 0, label: 'Bot', to: ['rl'], rate: 1500, clients: 1, y: 300 },
+        { id: 'rl', kind: 'limiter', col: 1, label: 'Rate limiter', limit: 10, to: ['srv'] },
+        { id: 'srv', kind: 'server', col: 2, label: 'Servers', capacity: 2000, color: '#3b82f6' },
+      ],
+    }, 1)
+    setTraffic(w, 500)
+    for (let i = 0; i < 240; i++) stepWorld(w)
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    const t = texts(ctx)
+    expect(t).toContain('Bot')
+    expect(t).toContain('1,500 req/s')
+    expect(t).toContain('Rate limiter')
+    expect(t.some(s => /10 req\/s each/.test(s))).toBe(true)
+  })
+})

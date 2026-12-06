@@ -1,5 +1,5 @@
 import { STEP } from './constants'
-import { createWorld, setTraffic, stepWorld } from './world'
+import { createWorld, setBots, setTraffic, stepWorld } from './world'
 import type { CaseEvent, Topology, World } from './types'
 
 export interface TrafficCase {
@@ -14,6 +14,10 @@ export interface TrafficCase {
   /** traffic (req/s) at t seconds into the case */
   at(t: number): number
   events?: CaseEvent[]
+  /** bot traffic during this case (none if left out) */
+  bots?: { rate: number; clients: number }
+  /** requests per second one real shopper sends in this case */
+  perShopper?: number
 }
 
 export interface CaseResult {
@@ -45,7 +49,11 @@ export interface Run {
 }
 
 function freshWorld(o: RunOptions, i: number): World {
-  return createWorld(o.topology, o.seed + i, o.cases[i]?.events)
+  const c = o.cases[i]
+  const w = createWorld(o.topology, o.seed + i, c?.events)
+  if (c?.bots) setBots(w, c.bots.rate, c.bots.clients)
+  if (c?.perShopper) w.shopperPerClient = c.perShopper
+  return w
 }
 
 export function startRun(opts: RunOptions): Run {

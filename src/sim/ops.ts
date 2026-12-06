@@ -1,8 +1,9 @@
 import { DOT_MAX_S, DOT_MIN_S, DOT_SPEED } from './constants'
 import { EDGE } from './layout'
-import type { NodeId, ServerState, Vec, World } from './types'
+import type { Client, NodeId, ServerState, Vec, World } from './types'
 
 export const IN_COLOR = '#64748b'
+export const BOT_COLOR = '#334155'
 export const REPLY_COLOR = 'rgba(16,185,129,.4)'
 
 function travel(from: Vec, to: Vec): number {
@@ -10,15 +11,21 @@ function travel(from: Vec, to: Vec): number {
 }
 
 /** Send a request dot from one node's right edge to another node's left edge. */
-export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0): void {
+export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper'): void {
   const a = w.pos[fromId], b = w.pos[toId]
   const from = { x: a.x + EDGE[w.specs[fromId].kind], y: a.y + jitterY }
   const to = { x: b.x - EDGE[w.specs[toId].kind], y: b.y }
-  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc })
+  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc, client })
 }
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */
-export function recordServe(w: World, serverId: NodeId, wait: number): void {
+export function recordServe(w: World, serverId: NodeId, wait: number, client: Client = 'shopper'): void {
+  if (client === 'bot') {
+    w.botCounters.served++
+    const b = w.nodes[serverId]
+    if (b.kind === 'server') b.lastServe = w.now
+    return
+  }
   w.events.push({ t: w.now, type: 'serve', wait })
   w.counters.served++
   const s = w.nodes[serverId] as ServerState
@@ -32,12 +39,21 @@ export function recordServe(w: World, serverId: NodeId, wait: number): void {
 }
 
 /** Record a dropped request where it was lost; it falls off the screen in red. */
-export function recordDrop(w: World, at: Vec, serverId?: NodeId): void {
-  w.events.push({ t: w.now, type: 'drop' })
-  w.counters.dropped++
+export function recordDrop(w: World, at: Vec, serverId?: NodeId, client: Client = 'shopper'): void {
+  if (client === 'bot') w.botCounters.dropped++
+  else {
+    w.events.push({ t: w.now, type: 'drop' })
+    w.counters.dropped++
+  }
   if (serverId) {
     const s = w.nodes[serverId]
     if (s.kind === 'server') s.lastDrop = w.now
   }
   w.falling.push({ x: at.x, y: at.y, vx: -20 - w.rng.next() * 30, vy: -40, life: 1 })
+}
+
+/** A bot request turned away by a rate limiter: a success for the shop, drawn as a grey bounce. */
+export function recordBlockedBot(w: World, at: Vec): void {
+  w.botCounters.blocked++
+  w.falling.push({ x: at.x, y: at.y, vx: -30 - w.rng.next() * 30, vy: -60, life: 0.8, blocked: true })
 }

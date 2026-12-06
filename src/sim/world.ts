@@ -2,7 +2,7 @@ import { HEALTH_DETECT_S, NET_MS, REQ_PER_DOT, STATS_WINDOW_S, STEP } from './co
 import { createRng } from './rng'
 import { layout } from './layout'
 import { BLOCKS } from './blocks'
-import { IN_COLOR, sendRequest } from './ops'
+import { BOT_COLOR, IN_COLOR, sendRequest } from './ops'
 import type { CaseEvent, LiveStats, NodeId, NodeSpec, NodeState, ServerState, Topology, World } from './types'
 
 export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = []): World {
@@ -16,7 +16,27 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
     now: 0, rng: createRng(seed), topology: t, specs, pos: layout(t), nodes,
     dots: [], falling: [], events: [], counters: { served: 0, dropped: 0 },
     traffic: 0, nextSpawn: Infinity, scheduled: [...scheduled].sort((a, b) => a.at - b.at),
+    botTraffic: 0, botClients: 1, nextBotSpawn: Infinity,
+    shopperPerClient: t.nodes.find(n => n.kind === 'shoppers')?.perClient ?? 3,
+    botCounters: { served: 0, dropped: 0, blocked: 0 },
   }
+}
+
+/** Bot traffic only runs when the topology has a bot. */
+export function setBots(w: World, reqPerSec: number, clients = 1): void {
+  if (!w.topology.nodes.some(n => n.kind === 'bots')) reqPerSec = 0
+  w.botClients = Math.max(1, clients)
+  if (reqPerSec === w.botTraffic) return
+  w.botTraffic = reqPerSec
+  w.nextBotSpawn = reqPerSec > 0 ? w.now + w.rng.expo(reqPerSec / REQ_PER_DOT) : Infinity
+}
+
+/** A world as a lesson shows it: bots (if any) start at the rate the topology gives them. */
+export function createShownWorld(t: Topology, seed: number, scheduled: CaseEvent[] = []): World {
+  const w = createWorld(t, seed, scheduled)
+  const bot = t.nodes.find(n => n.kind === 'bots')
+  if (bot?.rate) setBots(w, bot.rate, bot.clients)
+  return w
 }
 
 const rate = (w: World) => w.traffic / REQ_PER_DOT
@@ -55,6 +75,13 @@ function spawn(w: World): void {
   sendRequest(w, shop.id, target, color, (w.rng.next() - 0.5) * 18)
 }
 
+function spawnBot(w: World): void {
+  const bot = w.topology.nodes.find(n => n.kind === 'bots')
+  const target = bot?.to?.[0]
+  if (!bot || !target || !w.specs[target]) return
+  sendRequest(w, bot.id, target, BOT_COLOR, (w.rng.next() - 0.5) * 18, 0, 'bot')
+}
+
 /** Advance the world by exactly one STEP. */
 export function stepWorld(w: World): void {
   w.now += STEP
@@ -62,6 +89,11 @@ export function stepWorld(w: World): void {
   while (w.nextSpawn <= w.now && guard++ < 500) {
     spawn(w)
     w.nextSpawn = rate(w) > 0 ? w.nextSpawn + w.rng.expo(rate(w)) : Infinity
+  }
+  guard = 0
+  while (w.nextBotSpawn <= w.now && guard++ < 500) {
+    spawnBot(w)
+    w.nextBotSpawn = w.botTraffic > 0 ? w.nextBotSpawn + w.rng.expo(w.botTraffic / REQ_PER_DOT) : Infinity
   }
   while (w.scheduled.length && w.scheduled[0].at <= w.now) fire(w, w.scheduled.shift()!)
   for (const [, s] of servers(w)) {

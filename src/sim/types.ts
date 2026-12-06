@@ -1,7 +1,8 @@
 import type { Rng } from './rng'
 
 export type NodeId = string
-export type BlockKind = 'shoppers' | 'server' | 'balancer' | 'cache' | 'database'
+export type BlockKind = 'shoppers' | 'server' | 'balancer' | 'cache' | 'database' | 'bots' | 'limiter'
+export type Client = 'shopper' | 'bot'
 export type BalanceRule = 'rr' | 'random' | 'least'
 
 export interface NodeSpec {
@@ -19,6 +20,15 @@ export interface NodeSpec {
   rule?: BalanceRule
   /** Caches: share of requests answered from the cache (0..1). */
   hitRate?: number
+  /** Bots: total requests per second, and how many separate bot clients send them. */
+  rate?: number
+  clients?: number
+  /** Shoppers: requests per second one real shopper sends. */
+  perClient?: number
+  /** Rate limiters: most requests per second allowed from one client. */
+  limit?: number
+  /** Fixed vertical position on the canvas (otherwise spread down the column). */
+  y?: number
 }
 
 export interface Topology {
@@ -59,6 +69,8 @@ export interface Dot {
   source: NodeId | null
   /** seconds this request has already spent waiting and being worked on at earlier parts */
   acc?: number
+  /** who sent it (default: a real shopper) */
+  client?: Client
 }
 
 export interface FallingDot {
@@ -67,6 +79,8 @@ export interface FallingDot {
   vx: number
   vy: number
   life: number
+  /** a bot request turned away by a rate limiter (grey, not a failure) */
+  blocked?: boolean
 }
 
 export type SimEvent = { t: number; type: 'serve'; wait: number } | { t: number; type: 'drop' }
@@ -83,8 +97,8 @@ export interface ServerState {
   /** most dots that may wait in the queue */
   qmax: number
   /** waiting dots: when each joined the queue, and its time spent at earlier parts */
-  queue: { enq: number; acc: number }[]
-  busy: { enq: number; end: number; acc: number } | null
+  queue: { enq: number; acc: number; client: Client }[]
+  busy: { enq: number; end: number; acc: number; client: Client } | null
   freeAt: number
   /** dots travelling towards this server */
   inflight: number
@@ -114,7 +128,20 @@ export interface CacheState {
   lastHit: number
 }
 
-export type NodeState = ShoppersState | ServerState | BalancerState | CacheState
+export interface BotsState {
+  kind: 'bots'
+}
+
+export interface LimiterState {
+  kind: 'limiter'
+  limit: number
+  /** pass credit per client type: a request passes each time it reaches 1 */
+  credit: Record<Client, number>
+  blocked: number
+  lastBlock: number
+}
+
+export type NodeState = ShoppersState | ServerState | BalancerState | CacheState | BotsState | LimiterState
 
 export interface World {
   now: number
@@ -133,4 +160,12 @@ export interface World {
   traffic: number
   nextSpawn: number
   scheduled: CaseEvent[]
+  /** bot requests per second, split across this many bot clients */
+  botTraffic: number
+  botClients: number
+  nextBotSpawn: number
+  /** requests per second one real shopper sends */
+  shopperPerClient: number
+  /** bot requests: never part of shopper stats or grading */
+  botCounters: { served: number; dropped: number; blocked: number }
 }

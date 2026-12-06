@@ -30,8 +30,8 @@ export const balancer: BlockBehavior = {
   create: () => ({ kind: 'balancer', rr: 0 }),
   receive: (w, id, dot) => {
     const target = pickTarget(w, id)
-    if (!target) return recordDrop(w, dot.to)
+    if (!target) return recordDrop(w, dot.to, undefined, dot.client)
     ;(w.nodes[target] as ServerState).inflight++
-    sendRequest(w, id, target, w.specs[target].color ?? '#64748b')
+    sendRequest(w, id, target, w.specs[target].color ?? '#64748b', 0, dot.acc ?? 0, dot.client)
   },
 }
