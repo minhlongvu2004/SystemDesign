@@ -1,0 +1,86 @@
+import type { ReactNode } from 'react'
+import type { CaseEvent, Topology } from '../sim/types'
+import type { CaseResult, TrafficCase } from '../sim/runner'
+
+export type Design = Record<string, number | boolean | string>
+
+interface PartBase {
+  id: string
+  label: string
+}
+export type PartDef =
+  | (PartBase & { type: 'count'; icon: string; spec: string; price: number; max: number })
+  | (PartBase & { type: 'toggle'; icon: string; spec: string; price: number })
+  | (PartBase & { type: 'choice'; options: { value: string; label: string }[]; showIf?: (d: Design) => boolean })
+
+export interface LearnStep {
+  title: string
+  text: ReactNode
+  topology: Topology
+  traffic: number
+  events?: CaseEvent[]
+  replayLabel?: string
+}
+
+export interface WorksheetRow {
+  id: string
+  label: string
+  formula: string
+  unit: string
+  answer: number
+  accept(v: number): boolean
+  hint(v: number): ReactNode
+  note?: ReactNode
+}
+
+export interface QuizQuestion {
+  tag: string
+  q: ReactNode
+  options: { text: ReactNode; correct?: true; why: ReactNode }[]
+}
+
+export interface Lesson {
+  id: string
+  section: string
+  order: number
+  kicker: string
+  title: string
+  lede: string
+  command: string
+  /** rough time per part, one per tab */
+  times: string[]
+  problem: {
+    text: ReactNode
+    brokenText: ReactNode
+    topology: Topology
+    slider: { min: number; max: number; step: number; start: number }
+    breakAt: { failPct: number; forSeconds: number }
+  }
+  learn: LearnStep[]
+  build: {
+    task: ReactNode
+    budget: number
+    parts: PartDef[]
+    start: Design
+    group?: { parts: string[]; max: number }
+    topology(d: Design): Topology
+    isEmpty(d: Design): boolean
+    describe(d: Design): string
+    practice: { min: number; max: number; step: number; start: number; note: string }
+    examples: TrafficCase[]
+  }
+  submit: {
+    cases: TrafficCase[]
+    maxFailPct: number
+    seed: number
+    hint(d: Design, failedAt: number, r: CaseResult): ReactNode
+  }
+  math: {
+    intro: ReactNode
+    scenario: ReactNode
+    rows: WorksheetRow[]
+    plan: Design
+    planText: string
+  }
+  quiz: QuizQuestion[]
+}
