@@ -4,13 +4,15 @@ import { designCost } from './designs'
 import { burst, fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 300
+const BUDGET = 400
 const WEB_CAP = 3000
 const DB = { normal: 300, big: 600 }
 const CACHES = {
   cacheS: { name: 'Small cache', hit: 0.5, price: 30 },
   cacheM: { name: 'Medium cache', hit: 0.8, price: 60 },
+  cacheH: { name: 'Medium+ cache', hit: 0.82, price: 65 },
   cacheL: { name: 'Large cache', hit: 0.95, price: 120 },
+  cacheX: { name: 'Huge cache', hit: 0.99, price: 200 },
 } as const
 type CacheId = keyof typeof CACHES
 const CACHE_IDS = Object.keys(CACHES) as CacheId[]
@@ -164,7 +166,7 @@ export const caching: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { cacheS: 0, cacheM: 0, cacheL: 0, bigDb: false },
+    start: { cacheS: 0, cacheM: 0, cacheH: 0, cacheL: 0, cacheX: 0, bigDb: false },
     group: { parts: CACHE_IDS, max: 1 },
     topology,
     isEmpty: () => false,
@@ -181,6 +183,7 @@ export const caching: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 4,
+    best: { cacheS: 0, cacheM: 0, cacheH: 0, cacheL: 1, cacheX: 0, bigDb: false },
     hint: (d, failedAt) => {
       const c = hidden[failedAt], hit = hitOf(d), cap = dbCap(d), load = c.need * (1 - hit)
       if (!hit)
@@ -204,7 +207,7 @@ export const caching: Lesson = {
     scenario: (
       <>
         📈 Peak <b>2,400 req/s</b> · bursts <b>+10%</b> · database handles <b>300 req/s</b> · caches: <b>50% hits ($30)</b>, <b>80% ($60)</b>,{' '}
-        <b>95% ($120)</b> · budget <b>${BUDGET}/mo</b>.
+        <b>82% ($65)</b>, <b>95% ($120)</b>, <b>99% ($200)</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -225,14 +228,14 @@ export const caching: Lesson = {
       {
         id: 'need', label: 'Lowest hit rate that works', formula: '(1 − 300 ÷ 2,640) × 100', unit: '%', answer: 89, accept: v => v >= 88 && v <= 89,
         hint: () => '300 ÷ 2,640 is the share the database can take (about 0.11). The cache must catch the rest.',
-        note: 'Only the 95% cache clears it.',
+        note: 'The 82% cache falls short. The 95% cache is the cheapest that clears it.',
       },
       {
         id: 'cost', label: 'Monthly cost', formula: 'price of the large cache', unit: '$', answer: 120, accept: v => v === 120,
-        hint: () => 'The 95% cache costs $120 a month.', note: 'Within the $300 budget, and far cheaper than a bigger database ✓',
+        hint: () => 'The 95% cache costs $120 a month.', note: 'The cheapest design that passes. A bigger database passes too, but costs far more ✓',
       },
     ],
-    plan: { cacheS: 0, cacheM: 0, cacheL: 1, bigDb: false },
+    plan: { cacheS: 0, cacheM: 0, cacheH: 0, cacheL: 1, cacheX: 0, bigDb: false },
     planText: 'A large cache (95% hits), $120/mo.',
   },
 
