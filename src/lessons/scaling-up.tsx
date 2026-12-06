@@ -3,9 +3,10 @@ import { designCost } from './designs'
 import { burst, directTopology, fmt, steadyExamples, type ServerPick } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 400
+const BUDGET = 1300
 const SIZES = {
   small: { name: 'Small', capacity: 1000, price: 100 },
+  medium: { name: 'Medium', capacity: 2000, price: 200 },
   big: { name: 'Big', capacity: 3000, price: 300 },
   huge: { name: 'Huge', capacity: 8000, price: 1200 },
 } as const
@@ -15,6 +16,7 @@ const NAMES = 'ABC'
 
 const parts: PartDef[] = [
   { type: 'count', id: 'small', icon: '🖥', label: 'Small server', spec: `$100/mo · ~1,000 req/s`, price: 100, max: 3 },
+  { type: 'count', id: 'medium', icon: '🖥', label: 'Medium server', spec: `$200/mo · ~2,000 req/s`, price: 200, max: 3 },
   { type: 'count', id: 'big', icon: '🗄', label: 'Big server', spec: `$300/mo · ~3,000 req/s`, price: 300, max: 3 },
   { type: 'count', id: 'huge', icon: '🏢', label: 'Huge server (the biggest sold)', spec: `$1,200/mo · ~8,000 req/s`, price: 1200, max: 1 },
 ]
@@ -151,7 +153,7 @@ export const scalingUp: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { small: 1, big: 0, huge: 0 },
+    start: { small: 1, medium: 0, big: 0, huge: 0 },
     group: { parts: ORDER, max: 3 },
     topology,
     isEmpty: d => picks(d).length === 0,
@@ -168,6 +170,7 @@ export const scalingUp: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 2,
+    best: { small: 0, medium: 0, big: 1, huge: 0 },
     hint: (d, failedAt) => {
       const c = hidden[failedAt], p = picks(d), cap = p[0]?.capacity ?? 0
       if (p.length > 1 && cap < c.need)
@@ -192,7 +195,7 @@ export const scalingUp: Lesson = {
     scenario: (
       <>
         📈 <b>21.6 million requests a day</b> · busiest hour is <b>10× the average</b> · bursts <b>+10%</b> · servers: <b>1,000 req/s for $100</b>,{' '}
-        <b>3,000 for $300</b>, <b>8,000 for $1,200</b> · budget <b>${BUDGET}/mo</b>.
+        <b>2,000 for $200</b>, <b>3,000 for $300</b>, <b>8,000 for $1,200</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -211,8 +214,8 @@ export const scalingUp: Lesson = {
       },
       {
         id: 'size', label: 'Smallest single server that fits', formula: 'first size ≥ your burst number', unit: 'req/s', answer: 3000, accept: v => v === 3000,
-        hint: v => (v === 1000 ? 'A 1,000 req/s server is far below 2,750.' : v === 8000 ? 'That works, but it’s 4× the price you need to pay.' : 'Which of 1,000 / 3,000 / 8,000 is the first one above 2,750?'),
-        note: 'The big server, $300/mo, within budget ✓',
+        hint: v => (v === 1000 || v === 2000 ? `A ${fmt(v)} req/s server is below 2,750.` : v === 8000 ? 'That works, but it’s 4× the price you need to pay.' : 'Which of 1,000 / 2,000 / 3,000 / 8,000 is the first one above 2,750?'),
+        note: 'The big server, $300/mo: the cheapest design that passes ✓',
       },
       {
         id: 'huge', label: 'Huge server: price per 1,000 req/s', formula: '$1,200 ÷ 8', unit: '$', answer: 150, accept: v => v === 150,
@@ -220,7 +223,7 @@ export const scalingUp: Lesson = {
         note: 'vs $100 for the small and big ones: the top end costs 50% more for the same work.',
       },
     ],
-    plan: { small: 0, big: 1, huge: 0 },
+    plan: { small: 0, medium: 0, big: 1, huge: 0 },
     planText: 'One big server (~3,000 req/s), $300/mo.',
   },
 
