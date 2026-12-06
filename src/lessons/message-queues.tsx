@@ -5,13 +5,16 @@ import { designCost } from './designs'
 import { fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 260
+const BUDGET = 400
 const WORKER_CAP = 600
 const MAX_WAIT = 5
 const NAMES = 'ABCD'
 const QUEUES = {
   queueS: { name: 'Small queue', orders: 2000, price: 30 },
+  queueT: { name: 'Medium queue', orders: 3500, price: 40 },
+  queueM: { name: 'Medium+ queue', orders: 6000, price: 50 },
   queueL: { name: 'Large queue', orders: 10000, price: 60 },
+  queueX: { name: 'Huge queue', orders: 50000, price: 100 },
 } as const
 type QueueId = keyof typeof QUEUES
 const QUEUE_IDS = Object.keys(QUEUES) as QueueId[]
@@ -170,7 +173,7 @@ export const messageQueues: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { workers: 2, queueS: 0, queueL: 0 },
+    start: { workers: 2, queueS: 0, queueT: 0, queueM: 0, queueL: 0, queueX: 0 },
     group: { parts: QUEUE_IDS, max: 1 },
     topology,
     isEmpty: d => Number(d.workers) === 0,
@@ -186,6 +189,7 @@ export const messageQueues: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 7,
+    best: { workers: 2, queueS: 0, queueT: 0, queueM: 1, queueL: 0, queueX: 0 },
     hint: (d, failedAt) => {
       const c = hidden[failedAt], n = Number(d.workers), cap = n * WORKER_CAP, q = queueOf(d)
       const steady = failedAt < 2
@@ -227,8 +231,8 @@ export const messageQueues: Lesson = {
     intro: <>A queue turns a rush into a waiting line. Work out how long the line gets, and how long the last order waits.</>,
     scenario: (
       <>
-        📦 Normal: <b>1,000 orders/s</b> · rush: <b>2,500 orders/s for 3 s</b> · a worker finishes <b>600 orders/s</b> · queues hold{' '}
-        <b>2,000</b> or <b>10,000</b> orders · max wait <b>{MAX_WAIT} s</b> · budget <b>${BUDGET}/mo</b>.
+        📦 Normal: <b>1,000 orders/s</b> · rush: <b>2,500 orders/s for 3 s</b>, then a second wave of <b>2,200 for 4 s</b> · a worker finishes <b>600 orders/s</b> · queues hold{' '}
+        <b>2,000</b>, <b>3,500</b>, <b>6,000</b>, <b>10,000</b> or <b>50,000</b> orders · max wait <b>{MAX_WAIT} s</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -237,24 +241,29 @@ export const messageQueues: Lesson = {
         hint: () => '1,000 ÷ 600 ≈ 1.7. Round up: you can’t buy part of a worker.',
       },
       {
-        id: 'backlog', label: 'Orders left waiting after the rush', formula: '(2,500 − 1,200) × 3 seconds', unit: 'orders', answer: 3900, accept: v => v === 3900,
+        id: 'backlog', label: 'Orders left waiting after the flash sale', formula: '(2,500 − 1,200) × 3 seconds', unit: 'orders', answer: 3900, accept: v => v === 3900,
         hint: v => (v === 7500 ? 'That’s every order in the rush. Two workers finish 1,200 a second of them; only the rest waits.' : 'Each second 2,500 arrive and 1,200 get done. Multiply the difference by 3.'),
       },
       {
-        id: 'size', label: 'Smallest queue that holds it', formula: 'first size ≥ the backlog', unit: 'orders', answer: 10000, accept: v => v === 10000,
-        hint: () => '3,900 doesn’t fit in 2,000.', note: 'The large queue ✓',
+        id: 'backlog2', label: 'Orders left waiting after the second wave', formula: '(2,200 − 1,200) × 4 seconds', unit: 'orders', answer: 4000, accept: v => v === 4000,
+        hint: () => 'Each second 2,200 arrive and 1,200 get done. Multiply the difference by 4.', note: 'The bigger of the two: the queue must hold 4,000 ✓',
       },
       {
-        id: 'wait', label: 'Wait for the last order', formula: '3,900 ÷ 1,200 orders/s', unit: 's', answer: 3.25, accept: v => v >= 3.2 && v <= 3.3,
-        hint: () => 'Two workers clear 1,200 orders a second. How long for 3,900?', note: 'Under the 5-second limit ✓',
+        id: 'size', label: 'Smallest queue that holds it', formula: 'first size ≥ the biggest backlog', unit: 'orders', answer: 6000, accept: v => v === 6000,
+        hint: v => (v === 3500 ? '3,500 is just short of 4,000.' : v > 6000 ? 'That holds it, but it’s more queue than you need.' : 'Which of 2,000 / 3,500 / 6,000 / 10,000 / 50,000 is the first one at or above 4,000?'),
+        note: 'The medium+ queue ✓',
       },
       {
-        id: 'cost', label: 'Monthly cost', formula: '2 × $100 + $60', unit: '$', answer: 260, accept: v => v === 260,
-        hint: () => 'Two workers and the large queue.', note: 'Exactly the budget ✓',
+        id: 'wait', label: 'Wait for the last order', formula: '4,000 ÷ 1,200 orders/s', unit: 's', answer: 3.33, accept: v => v >= 3.3 && v <= 3.4,
+        hint: () => 'Two workers clear 1,200 orders a second. How long for 4,000?', note: 'Under the 5-second limit ✓',
+      },
+      {
+        id: 'cost', label: 'Monthly cost', formula: '2 × $100 + $50', unit: '$', answer: 250, accept: v => v === 250,
+        hint: () => 'Two workers and the medium+ queue.', note: 'The cheapest design that passes. A bigger queue or a third worker passes too, but costs more ✓',
       },
     ],
-    plan: { workers: 2, queueS: 0, queueL: 1 },
-    planText: '2 workers + a large queue, $260/mo.',
+    plan: { workers: 2, queueS: 0, queueT: 0, queueM: 1, queueL: 0, queueX: 0 },
+    planText: '2 workers + a medium+ queue (6,000 orders), $250/mo.',
   },
 
   quiz: [
