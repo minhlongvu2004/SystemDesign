@@ -1,8 +1,9 @@
 import type { Rng } from './rng'
 
 export type NodeId = string
-export type BlockKind = 'shoppers' | 'server' | 'balancer' | 'cache' | 'database' | 'bots' | 'limiter'
-export type Client = 'shopper' | 'bot'
+export type BlockKind = 'shoppers' | 'server' | 'balancer' | 'cache' | 'database' | 'bots' | 'limiter' | 'queue'
+/** who a request belongs to: a real shopper, a bot, or a background job taken from a queue */
+export type Client = 'shopper' | 'bot' | 'job'
 export type BalanceRule = 'rr' | 'random' | 'least'
 
 export interface NodeSpec {
@@ -27,6 +28,8 @@ export interface NodeSpec {
   perClient?: number
   /** Rate limiters: most requests per second allowed from one client. */
   limit?: number
+  /** Queues: most jobs held, and how long (s) a job may wait before it's thrown away. */
+  maxWait?: number
   /** Fixed vertical position on the canvas (otherwise spread down the column). */
   y?: number
 }
@@ -140,12 +143,21 @@ export interface LimiterState {
   kind: 'limiter'
   limit: number
   /** pass credit per client type: a request passes each time it reaches 1 */
-  credit: Record<Client, number>
+  credit: Record<'shopper' | 'bot', number>
   blocked: number
   lastBlock: number
 }
 
-export type NodeState = ShoppersState | ServerState | BalancerState | CacheState | BotsState | LimiterState
+export interface QueueState {
+  kind: 'queue'
+  capacity: number
+  maxWait: number
+  /** waiting jobs, oldest first */
+  jobs: { enq: number }[]
+  lastDrop: number
+}
+
+export type NodeState = ShoppersState | ServerState | BalancerState | CacheState | BotsState | LimiterState | QueueState
 
 export interface World {
   now: number
@@ -172,4 +184,6 @@ export interface World {
   shopperPerClient: number
   /** bot requests: never part of shopper stats or grading */
   botCounters: { served: number; dropped: number; blocked: number }
+  /** background jobs taken from queues: finished, and thrown away for waiting too long */
+  jobCounters: { done: number; expired: number }
 }

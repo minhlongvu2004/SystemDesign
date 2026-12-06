@@ -11,7 +11,7 @@ export const limiter: BlockBehavior = {
   create: spec => ({ kind: 'limiter', limit: spec.limit ?? Infinity, credit: { shopper: 0, bot: 0 }, blocked: 0, lastBlock: -9 }),
   receive: (w, id, dot) => {
     const l = w.nodes[id] as LimiterState
-    const client = dot.client ?? 'shopper'
+    const client = dot.client === 'bot' ? 'bot' : 'shopper'
     const perClient = client === 'bot' ? w.botTraffic / w.botClients : w.shopperPerClient
     l.credit[client] += perClient > 0 ? Math.min(1, l.limit / perClient) : 1
     const next = nextHop(w, id)

@@ -19,6 +19,7 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
     botTraffic: 0, botClients: 1, nextBotSpawn: Infinity,
     shopperPerClient: t.nodes.find(n => n.kind === 'shoppers')?.perClient ?? 3,
     botCounters: { served: 0, dropped: 0, blocked: 0 },
+    jobCounters: { done: 0, expired: 0 },
   }
 }
 

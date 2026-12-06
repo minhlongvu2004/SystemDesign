@@ -22,7 +22,7 @@ export const server: BlockBehavior = {
   receive: (w, id, dot) => {
     const s = w.nodes[id] as ServerState
     // a balancer counted this dot as on its way here
-    if (dot.source && w.specs[dot.source].kind === 'balancer') s.inflight = Math.max(0, s.inflight - 1)
+    if (dot.source && (w.specs[dot.source].kind === 'balancer' || w.specs[dot.source].kind === 'queue')) s.inflight = Math.max(0, s.inflight - 1)
     const client = dot.client ?? 'shopper'
     if (!s.alive || s.queue.length >= s.qmax) return recordDrop(w, dot.to, id, client)
     s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client })

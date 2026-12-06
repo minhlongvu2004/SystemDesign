@@ -1,10 +1,10 @@
 import { W, H } from '../sim/constants'
 import { EDGE } from '../sim/layout'
-import type { BalancerState, CacheState, LimiterState, NodeSpec, ServerState, World } from '../sim/types'
+import type { BalancerState, CacheState, LimiterState, NodeSpec, QueueState, ServerState, World } from '../sim/types'
 import { nextHop } from '../sim/ops'
 import type { Mood } from './mood'
 import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
-import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
+import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, QUEUE_CARD, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
 
 export interface DrawView {
   mood: Mood
@@ -36,6 +36,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
     else if (n.kind === 'cache') drawCache(ctx, w, n)
     else if (n.kind === 'bots') drawBot(ctx, w, n)
     else if (n.kind === 'limiter') drawLimiter(ctx, w, n)
+    else if (n.kind === 'queue') drawQueue(ctx, w, n)
     else drawServer(ctx, w, n, view.reducedMotion)
   }
 
@@ -129,6 +130,21 @@ function drawLimiter(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void
   limiterIcon(ctx, p.x, p.y - 12, LIMITER.icon)
   text(ctx, n.label, p.x, p.y + 16, '600 12.5px Inter', LIMITER.text)
   text(ctx, `${fmt(l.limit)} req/s each`, p.x, p.y + 52, '11.5px Inter', LIMITER.sub)
+}
+
+function drawQueue(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
+  const p = w.pos[n.id], q = w.nodes[n.id] as QueueState
+  const hot = w.now - q.lastDrop < 0.6
+  const fill = q.jobs.length / q.capacity
+  roundRect(ctx, p.x - 56, p.y - 40, 112, 80, 14, hot ? SERVER_STATE.hot.fill : QUEUE_CARD.fill, hot ? SERVER_STATE.hot.stroke : QUEUE_CARD.stroke, 1.2)
+  // a tray of slots that fills from the left
+  const slots = 10
+  for (let k = 0; k < slots; k++) {
+    const on = fill > k / slots
+    roundRect(ctx, p.x - 44 + k * 9, p.y - 26, 7, 16, 2, on ? (fill > 0.8 ? QUEUE.high : fill > 0.5 ? QUEUE.mid : QUEUE_CARD.icon) : QUEUE.empty)
+  }
+  text(ctx, n.label, p.x, p.y + 6, '600 12.5px Inter', QUEUE_CARD.text)
+  text(ctx, `${fmt(q.jobs.length * 50)} waiting`, p.x, p.y + 24, '11px Inter', hot ? SERVER_STATE.hot.text : QUEUE_CARD.sub)
 }
 
 function drawCache(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {

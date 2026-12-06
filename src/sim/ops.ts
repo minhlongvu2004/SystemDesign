@@ -31,6 +31,12 @@ export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: strin
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */
 export function recordServe(w: World, serverId: NodeId, wait: number, client: Client = 'shopper'): void {
+  if (client === 'job') {
+    w.jobCounters.done++
+    const j = w.nodes[serverId]
+    if (j.kind === 'server') j.lastServe = w.now
+    return
+  }
   if (client === 'bot') {
     w.botCounters.served++
     const b = w.nodes[serverId]
@@ -52,6 +58,7 @@ export function recordServe(w: World, serverId: NodeId, wait: number, client: Cl
 /** Record a dropped request where it was lost; it falls off the screen in red. */
 export function recordDrop(w: World, at: Vec, serverId?: NodeId, client: Client = 'shopper'): void {
   if (client === 'bot') w.botCounters.dropped++
+  else if (client === 'job') w.jobCounters.expired++
   else {
     w.events.push({ t: w.now, type: 'drop' })
     w.counters.dropped++

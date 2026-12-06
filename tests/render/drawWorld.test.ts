@@ -111,3 +111,24 @@ describe('drawWorld with a dead load balancer and a standby', () => {
     expect(t).toContain('standby · active')
   })
 })
+
+describe('drawWorld with a message queue', () => {
+  it('labels the queue with how many jobs wait', () => {
+    const w = createWorld({
+      colX: [70, 220, 420, 630],
+      nodes: [
+        { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'] },
+        { id: 'web', kind: 'server', col: 1, label: 'Web server', capacity: 5000, color: '#3b82f6', to: ['q'] },
+        { id: 'q', kind: 'queue', col: 2, label: 'Order queue', capacity: 200, maxWait: 4, to: ['w0'] },
+        { id: 'w0', kind: 'server', col: 3, label: 'Worker A', capacity: 600, color: '#10b981' },
+      ],
+    }, 1)
+    setTraffic(w, 2000)
+    for (let i = 0; i < 180; i++) stepWorld(w)
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    const t = texts(ctx)
+    expect(t).toContain('Order queue')
+    expect(t.some(s => /^[\d,]+ waiting$/.test(s))).toBe(true)
+  })
+})
