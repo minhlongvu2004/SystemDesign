@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createWorld, setTraffic, stepWorld, liveStats } from '../../src/sim/world'
-import type { CacheState, Topology } from '../../src/sim/types'
+import type { CacheState, ServerState, Topology } from '../../src/sim/types'
 
 /** shoppers → web server → (cache) → database */
 function shop(hitRate: number | null, dbCap = 500): Topology {
@@ -26,6 +26,10 @@ describe('requests passing through several parts', () => {
     const ms = liveStats(w).ms!
     expect(ms).toBeGreaterThan(140) // 40 network + ~17 web + ~100 database
     expect(ms).toBeLessThan(180)
+  })
+  it('a server that passes requests on does not look idle', () => {
+    const w = run(shop(null), 300)
+    expect(w.now - (w.nodes.web as ServerState).lastServe).toBeLessThan(0.5)
   })
   it('a database overloads like a server', () => {
     const w = run(shop(null), 900)

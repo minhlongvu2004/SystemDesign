@@ -6,11 +6,11 @@ import type { Design, Lesson, PartDef } from './types'
 
 const BUDGET = 300
 const WEB_CAP = 3000
-const DB = { normal: 500, big: 1000 }
+const DB = { normal: 300, big: 600 }
 const CACHES = {
   cacheS: { name: 'Small cache', hit: 0.5, price: 30 },
-  cacheM: { name: 'Medium cache', hit: 0.75, price: 60 },
-  cacheL: { name: 'Large cache', hit: 0.9, price: 120 },
+  cacheM: { name: 'Medium cache', hit: 0.8, price: 60 },
+  cacheL: { name: 'Large cache', hit: 0.95, price: 120 },
 } as const
 type CacheId = keyof typeof CACHES
 const CACHE_IDS = Object.keys(CACHES) as CacheId[]
@@ -21,7 +21,7 @@ const parts: PartDef[] = [
     type: 'count' as const, id, icon: '⚡', label: CACHES[id].name,
     spec: `$${CACHES[id].price}/mo · ~${CACHES[id].hit * 100}% hits`, price: CACHES[id].price, max: 1,
   })),
-  { type: 'toggle', id: 'bigDb', icon: '🛢', label: 'Bigger database', spec: `+$${BIG_DB_PRICE}/mo · 1,000 req/s instead of 500`, price: BIG_DB_PRICE },
+  { type: 'toggle', id: 'bigDb', icon: '🛢', label: 'Bigger database', spec: `+$${BIG_DB_PRICE}/mo · 600 req/s instead of 300`, price: BIG_DB_PRICE },
 ]
 
 const cacheOf = (d: Design): CacheId | undefined => CACHE_IDS.find(id => Number(d[id]) > 0)
@@ -43,8 +43,8 @@ const topology = (d: Design) => shop(cacheOf(d) ? hitOf(d) : null, dbCap(d))
 const hidden: TrafficCase[] = [
   { name: 'Normal day', desc: '600 req/s', need: 600, at: t => Math.min(600, 600 * t), dur: 5, from: 1.5 },
   { name: 'Busy afternoon', desc: '1,200 req/s', need: 1200, at: t => Math.min(1200, 1200 * t), dur: 6, from: 1.5 },
-  { name: 'Evening peak', desc: '2,000 req/s, wobbling up to 2,200', need: 2200, at: t => Math.min(1, t) * 2000 * burst(t), dur: 7, from: 1.5 },
-  { name: 'Sale starts', desc: '300 → 2,000+ req/s in an instant', need: 2200, at: t => (t < 1.5 ? 300 : 2000 * burst(t)), dur: 7, from: 1.5 },
+  { name: 'Evening peak', desc: '2,400 req/s, wobbling up to 2,640', need: 2640, at: t => Math.min(1, t) * 2400 * burst(t), dur: 7, from: 1.5 },
+  { name: 'Sale starts', desc: '300 → 2,400+ req/s in an instant', need: 2640, at: t => (t < 1.5 ? 300 : 2400 * burst(t)), dur: 7, from: 1.5 },
 ]
 
 export const caching: Lesson = {
@@ -63,7 +63,7 @@ export const caching: Lesson = {
         <p>
           Your shop has grown a <b>database</b>: the place that stores every product, price and stock count. Each request now goes to the{' '}
           <b>web server</b>, which asks the database for the data before it can reply. The web server is fast. The database is careful, and slow:
-          about <b>500 req/s</b>.
+          about <b>300 req/s</b>.
         </p>
         <p>
           <b>Drag the traffic up</b> and watch both of them.
@@ -99,7 +99,7 @@ export const caching: Lesson = {
       title: 'The bottleneck',
       text: (
         <>
-          At <b>700 req/s</b> the web server is relaxed, but the database is past its limit of 500. The slowest part in the chain decides how much
+          At <b>700 req/s</b> the web server is relaxed, but the database is past its limit of 300. The slowest part in the chain decides how much
           the whole shop can take. That part is called the <b>bottleneck</b>.
         </>
       ),
@@ -114,7 +114,7 @@ export const caching: Lesson = {
           away. When it isn’t, that’s a <b>miss</b>: the request carries on to the database, and the answer is saved for next time.
         </>
       ),
-      topology: shop(0.75),
+      topology: shop(0.8),
       traffic: 700,
     },
     {
@@ -132,11 +132,11 @@ export const caching: Lesson = {
       title: 'Fewer trips, faster replies',
       text: (
         <>
-          With a <b>90%</b> hit rate, only one request in ten reaches the database: about 120 req/s here. The database relaxes, and the reply time
+          With a <b>95%</b> hit rate, only one request in twenty reaches the database: about 60 req/s here. The database relaxes, and the reply time
           drops too, because most answers skip the slow trip.
         </>
       ),
-      topology: shop(0.9),
+      topology: shop(0.95),
       traffic: 1200,
     },
     {
@@ -148,7 +148,7 @@ export const caching: Lesson = {
           throw old copies away after a while.
         </>
       ),
-      topology: shop(0.9),
+      topology: shop(0.95),
       traffic: 800,
     },
   ],
@@ -156,7 +156,7 @@ export const caching: Lesson = {
   build: {
     task: (
       <>
-        <b>The job.</b> Traffic peaks around <b>2,000 req/s</b>, bursting above that. The database handles <b>500 req/s</b>. Add a cache, upgrade
+        <b>The job.</b> Traffic peaks around <b>2,400 req/s</b>, bursting above that. The database handles <b>300 req/s</b>. Add a cache, upgrade
         the database, or both.
         <br />
         Keep failed requests under <b>2%</b>, within <b>${BUDGET}/month</b>. One cache at a time: remove it to try another size.
@@ -203,37 +203,37 @@ export const caching: Lesson = {
     intro: <>A cache is all about one number: the hit rate. Work out how high it needs to be before you buy anything.</>,
     scenario: (
       <>
-        📈 Peak <b>2,000 req/s</b> · bursts <b>+10%</b> · database handles <b>500 req/s</b> · caches: <b>50% hits ($30)</b>, <b>75% ($60)</b>,{' '}
-        <b>90% ($120)</b> · budget <b>${BUDGET}/mo</b>.
+        📈 Peak <b>2,400 req/s</b> · bursts <b>+10%</b> · database handles <b>300 req/s</b> · caches: <b>50% hits ($30)</b>, <b>80% ($60)</b>,{' '}
+        <b>95% ($120)</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
       {
-        id: 'burst', label: 'Traffic with bursts', formula: '2,000 × 1.1', unit: 'req/s', answer: 2200, accept: v => v >= 2150 && v <= 2250,
-        hint: () => 'Add 10% to the peak: 2,000 × 1.1.',
+        id: 'burst', label: 'Traffic with bursts', formula: '2,400 × 1.1', unit: 'req/s', answer: 2640, accept: v => v >= 2600 && v <= 2680,
+        hint: () => 'Add 10% to the peak: 2,400 × 1.1.',
       },
       {
-        id: 'm75', label: 'Database load with a 75% cache', formula: '2,200 × (1 − 0.75)', unit: 'req/s', answer: 550, accept: v => v >= 540 && v <= 560,
-        hint: v => (Math.abs(v - 1650) < 30 ? <>That’s the <b>hits</b>. The database gets the misses: the other 25%.</> : 'Only misses reach the database: 25% of 2,200.'),
-        note: 'More than the 500 the database can take ✗',
+        id: 'm80', label: 'Database load with an 80% cache', formula: '2,640 × (1 − 0.8)', unit: 'req/s', answer: 528, accept: v => v >= 520 && v <= 536,
+        hint: v => (Math.abs(v - 2112) < 30 ? <>That’s the <b>hits</b>. The database gets the misses: the other 20%.</> : 'Only misses reach the database: 20% of 2,640.'),
+        note: 'More than the 300 the database can take ✗',
       },
       {
-        id: 'm90', label: 'Database load with a 90% cache', formula: '2,200 × (1 − 0.9)', unit: 'req/s', answer: 220, accept: v => v >= 215 && v <= 225,
-        hint: v => (Math.abs(v - 1980) < 30 ? <>That’s the <b>hits</b>. The database gets the 10% that miss.</> : '10% of 2,200 miss the cache.'),
-        note: 'Well under 500 ✓',
+        id: 'm95', label: 'Database load with a 95% cache', formula: '2,640 × (1 − 0.95)', unit: 'req/s', answer: 132, accept: v => v >= 128 && v <= 136,
+        hint: v => (Math.abs(v - 2508) < 30 ? <>That’s the <b>hits</b>. The database gets the 5% that miss.</> : '5% of 2,640 miss the cache.'),
+        note: 'Well under 300 ✓',
       },
       {
-        id: 'need', label: 'Lowest hit rate that works', formula: '(1 − 500 ÷ 2,200) × 100', unit: '%', answer: 77, accept: v => v >= 77 && v <= 78,
-        hint: () => '500 ÷ 2,200 is the share the database can take (about 0.23). The cache must catch the rest.',
-        note: 'Only the 90% cache clears it.',
+        id: 'need', label: 'Lowest hit rate that works', formula: '(1 − 300 ÷ 2,640) × 100', unit: '%', answer: 89, accept: v => v >= 88 && v <= 89,
+        hint: () => '300 ÷ 2,640 is the share the database can take (about 0.11). The cache must catch the rest.',
+        note: 'Only the 95% cache clears it.',
       },
       {
         id: 'cost', label: 'Monthly cost', formula: 'price of the large cache', unit: '$', answer: 120, accept: v => v === 120,
-        hint: () => 'The 90% cache costs $120 a month.', note: 'Within the $300 budget, and far cheaper than a bigger database ✓',
+        hint: () => 'The 95% cache costs $120 a month.', note: 'Within the $300 budget, and far cheaper than a bigger database ✓',
       },
     ],
     plan: { cacheS: 0, cacheM: 0, cacheL: 1, bigDb: false },
-    planText: 'A large cache (90% hits), $120/mo.',
+    planText: 'A large cache (95% hits), $120/mo.',
   },
 
   quiz: [

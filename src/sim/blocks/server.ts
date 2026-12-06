@@ -34,7 +34,7 @@ export const server: BlockBehavior = {
       if (s.busy && w.now >= s.busy.end) {
         const total = s.busy.acc + w.now - s.busy.enq
         const next = w.specs[id].to?.[0]
-        if (next && w.specs[next]) sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total)
+        if (next && w.specs[next]) { sendRequest(w, id, next, w.specs[id].color ?? IN_COLOR, 0, total); s.lastServe = w.now }
         else recordServe(w, id, total)
         s.freeAt = s.busy.end
         s.busy = null
