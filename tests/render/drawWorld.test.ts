@@ -161,3 +161,18 @@ describe('drawWorld with a separate path for writes', () => {
     expect(t).not.toContain('no route here')
   })
 })
+
+describe('drawWorld with a router', () => {
+  it('names a by-key balancer a router', () => {
+    const w = createWorld({ colX: [90, 330, 600], nodes: [
+      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['r'] },
+      { id: 'r', kind: 'balancer', col: 1, label: 'Router', rule: 'key', shares: [0.5, 0.5], to: ['a', 'b'] },
+      { id: 'a', kind: 'database', col: 2, label: 'Shard 1', capacity: 1000, color: '#8b5cf6' },
+      { id: 'b', kind: 'database', col: 2, label: 'Shard 2', capacity: 1000, color: '#8b5cf6' },
+    ] }, 1)
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    expect(texts(ctx)).toContain('Router')
+    expect(texts(ctx)).toContain('by key')
+  })
+})
