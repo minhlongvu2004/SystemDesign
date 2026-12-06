@@ -1,0 +1,81 @@
+import { useCallback, type ReactNode } from 'react'
+import type { Design, Lesson } from '../lessons/types'
+import { useLessonState } from './useLessonState'
+import { useSimulation } from './useSimulation'
+import { SimPanel } from './SimPanel'
+import { ProblemStage } from './stages/ProblemStage'
+import { LearnStage } from './stages/LearnStage'
+import type { StageProps } from './stages/types'
+
+export const TAB_NAMES = ['The problem', 'Learn', 'Build', 'Submit', 'The math', 'Quick check']
+
+export interface LessonPageProps {
+  lesson: Lesson
+  saved?: { design?: Design; parts?: boolean[]; stage?: number }
+  onStageChange?(stage: number): void
+  onAccepted?(design: Design): void
+  onDesignChange?(design: Design): void
+  onPartDone?(part: number): void
+  onQuizScore?(score: number): void
+}
+
+const SIM_LABELS = [
+  'Shoppers sending requests to your servers',
+  'The setup for this Learn step',
+  'Your design, running at practice traffic',
+  'Your design under the hidden test cases',
+  'Your design',
+  '',
+]
+
+export function LessonPage(props: LessonPageProps) {
+  const { lesson } = props
+  const [state, dispatch] = useLessonState(lesson, props.saved)
+  const sim = useSimulation()
+
+  const go = useCallback((stage: number) => {
+    dispatch({ type: 'go', stage })
+    props.onStageChange?.(stage)
+  }, [dispatch, props])
+
+  const next = useCallback(() => {
+    dispatch({ type: 'completePart', part: state.stage })
+    props.onPartDone?.(state.stage)
+    go(Math.min(5, state.stage + 1))
+  }, [dispatch, go, props, state.stage])
+
+  const stageProps: StageProps = { lesson, state, dispatch, sim, next }
+  let side: ReactNode = <p className="muted">This part is coming next.</p>
+  if (state.stage === 0) side = <ProblemStage {...stageProps} />
+  else if (state.stage === 1) side = <LearnStage {...stageProps} />
+
+  return (
+    <>
+      <header>
+        <div className="kicker">{lesson.kicker}</div>
+        <h1>{lesson.title}</h1>
+        <p className="lede">{lesson.lede}</p>
+      </header>
+      <div className="tabs" role="tablist" aria-label="Lesson parts">
+        {TAB_NAMES.map((name, i) => {
+          const done = state.partsDone[i] && i !== state.stage
+          return (
+            <button
+              key={name} role="tab" id={`tab-${i}`} aria-selected={i === state.stage} aria-controls="lesson-panel"
+              className={`tab ${i === state.stage ? 'active' : ''} ${done ? 'done' : ''}`}
+              onClick={() => go(i)}
+            >
+              <span className="n">{done ? '✓' : i + 1}</span>
+              {name}
+              <span className="tm">{lesson.times[i]}{done ? ' · done' : ''}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="main">
+        <div className="side" id="lesson-panel" role="tabpanel" aria-labelledby={`tab-${state.stage}`}>{side}</div>
+        <SimPanel sim={sim} label={SIM_LABELS[state.stage]} showChart={state.stage === 3} />
+      </div>
+    </>
+  )
+}
