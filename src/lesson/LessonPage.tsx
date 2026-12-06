@@ -7,6 +7,8 @@ import { ProblemStage } from './stages/ProblemStage'
 import { LearnStage } from './stages/LearnStage'
 import { BuildStage } from './stages/BuildStage'
 import { SubmitStage } from './stages/SubmitStage'
+import { MathStage } from './stages/MathStage'
+import { QuizPanel, QuizSide } from './stages/QuizStage'
 import type { StageProps } from './stages/types'
 
 export const TAB_NAMES = ['The problem', 'Learn', 'Build', 'Submit', 'The math', 'Quick check']
@@ -50,11 +52,13 @@ export function LessonPage(props: LessonPageProps) {
     lesson, state, dispatch, sim, next, go,
     onAccepted: props.onAccepted, onDesignChange: props.onDesignChange, onQuizScore: props.onQuizScore,
   }
-  let side: ReactNode = <p className="muted">This part is coming next.</p>
+  let side: ReactNode
   if (state.stage === 0) side = <ProblemStage {...stageProps} />
   else if (state.stage === 1) side = <LearnStage {...stageProps} />
   else if (state.stage === 2) side = <BuildStage {...stageProps} />
   else if (state.stage === 3) side = <SubmitStage {...stageProps} />
+  else if (state.stage === 4) side = <MathStage {...stageProps} />
+  else side = <QuizSide {...stageProps} />
 
   return (
     <>
@@ -81,7 +85,7 @@ export function LessonPage(props: LessonPageProps) {
       </div>
       <div className="main">
         <div className="side" id="lesson-panel" role="tabpanel" aria-labelledby={`tab-${state.stage}`}>{side}</div>
-        <SimPanel sim={sim} label={SIM_LABELS[state.stage]} showChart={state.stage === 3} />
+        <SimPanel sim={sim} label={SIM_LABELS[state.stage]} showChart={state.stage === 3} replacement={state.stage === 5 ? <QuizPanel {...stageProps} /> : undefined} />
       </div>
     </>
   )
