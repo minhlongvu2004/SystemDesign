@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import type { Design, Lesson } from '../lessons/types'
 import { useLessonState } from './useLessonState'
 import { useSimulation } from './useSimulation'
@@ -44,9 +44,16 @@ export function LessonPage(props: LessonPageProps) {
 
   const next = useCallback(() => {
     dispatch({ type: 'completePart', part: state.stage })
-    props.onPartDone?.(state.stage)
     go(Math.min(5, state.stage + 1))
-  }, [dispatch, go, props, state.stage])
+  }, [dispatch, go, state.stage])
+
+  // report parts that just became done (from "next" buttons or finishing the quiz)
+  const reported = useRef(state.partsDone)
+  const { onPartDone } = props
+  useEffect(() => {
+    state.partsDone.forEach((d, i) => { if (d && !reported.current[i]) onPartDone?.(i) })
+    reported.current = state.partsDone
+  }, [state.partsDone, onPartDone])
 
   const stageProps: StageProps = {
     lesson, state, dispatch, sim, next, go,
