@@ -4,7 +4,7 @@ export type NodeId = string
 export type BlockKind = 'shoppers' | 'server' | 'balancer' | 'cache' | 'database' | 'bots' | 'limiter' | 'queue'
 /** who a request belongs to: a real shopper, a bot, or a background job taken from a queue */
 export type Client = 'shopper' | 'bot' | 'job'
-export type BalanceRule = 'rr' | 'random' | 'least'
+export type BalanceRule = 'rr' | 'random' | 'least' | 'key'
 
 export interface NodeSpec {
   id: NodeId
@@ -19,6 +19,8 @@ export interface NodeSpec {
   color?: string
   /** Balancers: how it picks a server. */
   rule?: BalanceRule
+  /** rule 'key': the share of requests each target owns (same order as `to`) */
+  shares?: number[]
   /** Caches: share of requests answered from the cache (0..1). */
   hitRate?: number
   /** Bots: total requests per second, and how many separate bot clients send them. */
@@ -127,6 +129,8 @@ export interface BalancerState {
   kind: 'balancer'
   /** round-robin counter */
   rr: number
+  /** rule 'key': running credit per target, so shares come out exactly */
+  credit: number[]
   alive: boolean
   killedAt: number | null
   /** shoppers' health check has noticed it is dead */

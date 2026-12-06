@@ -15,6 +15,14 @@ export function pickTarget(w: World, balancerId: NodeId): NodeId | null {
     const s = w.nodes[id]
     return s && s.kind === 'server' && !s.detected
   })
+  if (spec.rule === 'key') {
+    // each target owns a fixed slice of the data: pick by share, never re-route
+    const to = spec.to ?? [], shares = spec.shares ?? to.map(() => 1 / to.length)
+    let best = 0
+    for (let i = 0; i < to.length; i++) { lb.credit[i] = (lb.credit[i] ?? 0) + shares[i]; if (lb.credit[i] > lb.credit[best]) best = i }
+    lb.credit[best] -= shares.reduce((a, b) => a + b, 0)
+    return ids.includes(to[best]) ? to[best] : null
+  }
   if (!ids.length) return null
   if (spec.rule === 'random') return ids[Math.floor(w.rng.next() * ids.length)]
   if (spec.rule === 'least') {
@@ -27,7 +35,7 @@ export function pickTarget(w: World, balancerId: NodeId): NodeId | null {
 
 /** A load balancer: passes each request on to one server. */
 export const balancer: BlockBehavior = {
-  create: () => ({ kind: 'balancer', rr: 0, alive: true, killedAt: null, detected: false }),
+  create: () => ({ kind: 'balancer', rr: 0, credit: [], alive: true, killedAt: null, detected: false }),
   receive: (w, id, dot) => {
     if (!(w.nodes[id] as BalancerState).alive) return recordDrop(w, dot.to, undefined, dot.client)
     const target = pickTarget(w, id)

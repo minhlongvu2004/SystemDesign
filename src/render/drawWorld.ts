@@ -13,7 +13,7 @@ export interface DrawView {
   banner?: string
 }
 
-const RULE_NAMES = { rr: 'round robin', random: 'random', least: 'least busy' } as const
+const RULE_NAMES = { rr: 'round robin', random: 'random', least: 'least busy', key: 'by key' } as const
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
 const serverWidth = (s: ServerState) => (s.capacity >= 2000 ? 150 : 132)
 
