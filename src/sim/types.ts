@@ -19,6 +19,9 @@ export interface NodeSpec {
   color?: string
   /** Balancers: how it picks a server. */
   rule?: BalanceRule
+  /** Balancers: switch servers in `to` on as needed. The first `min` are always on; each new one takes `bootS` seconds to start.
+   *  Every half second it aims for (total busyness, averaged over ~2 s, ÷ target) servers. */
+  autoscale?: { min: number; target: number; bootS: number }
   /** rule 'key': the share of requests each target owns (same order as `to`) */
   shares?: number[]
   /** Caches: share of requests answered from the cache (0..1). */
@@ -123,6 +126,8 @@ export interface ServerState {
   detected: boolean
   lastDrop: number
   lastServe: number
+  /** when it is (or will be) switched on; null = off. Ordinary servers are on from 0. */
+  bootAt: number | null
 }
 
 export interface BalancerState {
@@ -131,6 +136,9 @@ export interface BalancerState {
   rr: number
   /** rule 'key': running credit per target, so shares come out exactly */
   credit: number[]
+  /** autoscale: next time to check, and total busyness of the on servers averaged over ~2 s */
+  nextScale: number
+  work: number
   alive: boolean
   killedAt: number | null
   /** shoppers' health check has noticed it is dead */

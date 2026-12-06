@@ -1,5 +1,6 @@
 import type { BlockBehavior } from './index'
-import { recordDrop, sendRequest } from '../ops'
+import { recordDrop, sendRequest, serverOn } from '../ops'
+import { STEP } from '../constants'
 import type { BalancerState, NodeId, ServerState, World } from '../types'
 
 /** Work waiting at (or heading to) a server, in seconds. */
@@ -13,7 +14,7 @@ export function pickTarget(w: World, balancerId: NodeId): NodeId | null {
   const spec = w.specs[balancerId]
   const ids = (spec.to ?? []).filter(id => {
     const s = w.nodes[id]
-    return s && s.kind === 'server' && !s.detected
+    return s && s.kind === 'server' && !s.detected && serverOn(w, id)
   })
   if (spec.rule === 'key') {
     // each target owns a fixed slice of the data: pick by share, never re-route
@@ -35,12 +36,25 @@ export function pickTarget(w: World, balancerId: NodeId): NodeId | null {
 
 /** A load balancer: passes each request on to one server. */
 export const balancer: BlockBehavior = {
-  create: () => ({ kind: 'balancer', rr: 0, credit: [], alive: true, killedAt: null, detected: false }),
+  create: () => ({ kind: 'balancer', rr: 0, credit: [], nextScale: 0, work: 0, alive: true, killedAt: null, detected: false }),
   receive: (w, id, dot) => {
     if (!(w.nodes[id] as BalancerState).alive) return recordDrop(w, dot.to, undefined, dot.client)
     const target = pickTarget(w, id)
     if (!target) return recordDrop(w, dot.to, undefined, dot.client)
     ;(w.nodes[target] as ServerState).inflight++
     sendRequest(w, id, target, w.specs[target].color ?? '#64748b', 0, dot.acc ?? 0, dot.client, dot.write)
+  },
+  step: (w, id) => {
+    const a = w.specs[id].autoscale, lb = w.nodes[id] as BalancerState
+    if (!a) return
+    const ids = (w.specs[id].to ?? []).filter(sid => w.nodes[sid]?.kind === 'server')
+    const servers = ids.map(sid => w.nodes[sid] as ServerState)
+    const now = ids.reduce((t, sid, i) => t + (serverOn(w, sid) ? servers[i].util : 0), 0)
+    lb.work += (now - lb.work) * (STEP / 2)
+    if (w.now < lb.nextScale) return
+    lb.nextScale = w.now + 0.5
+    const want = Math.min(servers.length, Math.max(a.min, Math.ceil(lb.work / a.target - 1e-9)))
+    let live = servers.filter(s => s.bootAt != null).length
+    for (const s of servers) if (live < want && s.bootAt == null) { s.bootAt = w.now + a.bootS; live++ }
   },
 }

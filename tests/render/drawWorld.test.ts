@@ -176,3 +176,20 @@ describe('drawWorld with a router', () => {
     expect(texts(ctx)).toContain('by key')
   })
 })
+
+describe('drawWorld with autoscaling', () => {
+  it('shows spare servers as off, and a booting one as starting', () => {
+    const w = createWorld({ colX: [90, 330, 600], nodes: [
+      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['lb'] },
+      { id: 'lb', kind: 'balancer', col: 1, label: 'LB', rule: 'least', to: ['a', 'b', 'c'], autoscale: { min: 1, target: 0.6, bootS: 3 } },
+      ...['a', 'b', 'c'].map(id => ({ id, kind: 'server' as const, col: 2, label: id, capacity: 1000, color: '#3b82f6' })),
+    ] }, 1)
+    ;(w.nodes.b as { bootAt: number | null }).bootAt = 2
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    const t = texts(ctx)
+    expect(t).toContain('off · spare')
+    expect(t).toContain('starting… 2s')
+    expect(t).toContain('least busy · autoscaling')
+  })
+})

@@ -12,6 +12,8 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
     specs[n.id] = n
     nodes[n.id] = BLOCKS[n.kind].create(n)
   }
+  // an autoscaled group starts with only its always-on servers
+  for (const n of t.nodes) if (n.autoscale) (n.to ?? []).slice(n.autoscale.min).forEach(id => { const s = nodes[id]; if (s?.kind === 'server') s.bootAt = null })
   return {
     now: 0, rng: createRng(seed), topology: t, specs, pos: layout(t), nodes,
     dots: [], falling: [], events: [], counters: { served: 0, dropped: 0, waitSum: 0 },

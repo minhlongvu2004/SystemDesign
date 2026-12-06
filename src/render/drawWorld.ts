@@ -120,7 +120,7 @@ function drawBalancer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): voi
   roundRect(ctx, p.x - 48, p.y - 38, 96, 76, 16, dead ? SERVER_STATE.dead.fill : BALANCER.fill, dead ? SERVER_STATE.dead.stroke : BALANCER.stroke, 1.2)
   balancerIcon(ctx, p.x, p.y, dead ? SERVER_STATE.dead.icon : BALANCER.icon)
   text(ctx, n.rule === 'key' ? 'Router' : 'Balancer', p.x, p.y + 20, '600 13px Inter', dead ? SERVER_STATE.dead.text : BALANCER.text)
-  const sub = dead ? '✖ down' : sb === 'active' ? 'standby · active' : sb === 'idle' ? 'standby' : RULE_NAMES[n.rule ?? 'rr']
+  const sub = dead ? '✖ down' : sb === 'active' ? 'standby · active' : sb === 'idle' ? 'standby' : RULE_NAMES[n.rule ?? 'rr'] + (n.autoscale ? ' · autoscaling' : '')
   text(ctx, sub, p.x, p.y + 52, '11.5px Inter', dead ? SERVER_STATE.dead.text : BALANCER.sub)
 }
 
@@ -174,6 +174,8 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
   let st: (typeof SERVER_STATE)[keyof typeof SERVER_STATE] = SERVER_STATE.healthy
   let sub = `busy ${Math.round(s.util * 100)}%`
   if (!s.alive) { st = SERVER_STATE.dead; sub = s.detected ? '✖ down (skipped)' : '✖ crashed' }
+  else if (s.bootAt == null) { st = SERVER_STATE.idle; sub = 'off · spare' }
+  else if (s.bootAt > w.now) { st = SERVER_STATE.idle; sub = `starting… ${Math.ceil(s.bootAt - w.now)}s` }
   else if (hot) { st = SERVER_STATE.hot; sub = 'overloaded!' }
   else if (idle) { st = SERVER_STATE.idle; sub = standbyState(w, n.id) === 'no' ? 'idle' : 'standby' }
   else if (s.util > 0.85) st = SERVER_STATE.busy

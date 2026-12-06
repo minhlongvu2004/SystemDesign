@@ -76,3 +76,9 @@ export function recordBlockedBot(w: World, at: Vec): void {
   w.botCounters.blocked++
   w.falling.push({ x: at.x, y: at.y, vx: -30 - w.rng.next() * 30, vy: -60, life: 0.8, blocked: true })
 }
+
+/** A server is on once its boot time has passed (autoscaled servers start off). */
+export function serverOn(w: World, id: NodeId): boolean {
+  const s = w.nodes[id]
+  return s?.kind === 'server' && s.bootAt != null && s.bootAt <= w.now
+}
