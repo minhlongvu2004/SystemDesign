@@ -1,0 +1,13 @@
+/* Light-only design tokens (day values from the approved prototype). */
+:root {
+  --bg: #f2f5f9; --card: #fff; --line: #dce4ee; --line2: #cfd9e6; --line3: #9fb6cf;
+  --text: #1a2638; --heading: #07101e; --muted: #4f6480; --muted3: #5f7189;
+  --accent: #0089a6; --accentSoft: #0a7f99; --glitch: #c4168f; --status: #0f9d63; --warn: #b7791f;
+  --okbg: #eaf8f1; --badbg: #fdeef8; --taskbg: #e9f6fa; --hintbg: #fff7e6; --grid: rgba(0, 90, 130, .05); --inset: #f7f9fc;
+  --bad: #c4168f; --ok: #0f9d63;
+  /* simulation panel */
+  --sbg: #fff; --sline: #dce4ee; --sline3: #cfd9e6; --stext: #1a2638; --shead: #07101e; --smuted: #4f6480; --sfaint: #5f7189;
+  --sacc: #0089a6; --shot: #c4168f; --sok: #0f9d63; --sinset: #f7f9fc; --sokbg: #eaf8f1; --sbadbg: #fdeef8;
+  --sshadow: 0 1px 3px rgba(7, 16, 30, .05);
+  color-scheme: light;
+}
