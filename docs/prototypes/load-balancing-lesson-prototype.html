@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Load Balancing · sysdesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root,[data-theme=night]{--bg:#05070f;--card:#0a1120;--line:#12233a;--line2:#1b2f4a;--line3:#1d4a6a;--text:#dbe6f7;--heading:#fff;--muted:#a9bdd8;--muted3:#6c84a3;
+    --accent:#00f0ff;--accentSoft:#7fdcff;--glitch:#ff2bd6;--status:#7dffb3;--warn:#ffd166;--okbg:rgba(125,255,179,.07);--badbg:rgba(255,43,214,.08);--taskbg:rgba(0,240,255,.05);
+    --hintbg:rgba(255,209,102,.07);--grid:rgba(0,240,255,.035);--inset:#070d1a}
+  [data-theme=day]{--bg:#f2f5f9;--card:#fff;--line:#dce4ee;--line2:#cfd9e6;--line3:#9fb6cf;--text:#1a2638;--heading:#07101e;--muted:#4f6480;--muted3:#6a7d96;
+    --accent:#0089a6;--accentSoft:#0a7f99;--glitch:#c4168f;--status:#0f9d63;--warn:#b7791f;--okbg:#eaf8f1;--badbg:#fdeef8;--taskbg:#e9f6fa;--hintbg:#fff7e6;--grid:rgba(0,90,130,.05);--inset:#f7f9fc}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;transition:background .25s,color .25s;
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 28px}
+  nav{display:flex;align-items:center;justify-content:space-between;height:56px;border-bottom:1px solid var(--line)}
+  .prompt{font:500 13px 'JetBrains Mono',monospace} .prompt b{color:var(--status);font-weight:600}
+  .links{display:flex;gap:24px;align-items:center;font:500 12px 'JetBrains Mono',monospace;letter-spacing:.14em;color:var(--muted)}
+  .links a{color:inherit;text-decoration:none;padding:4px 0} .links a.on{color:var(--accent);border-bottom:1px solid var(--accent)}
+  .theme{display:inline-flex;border:1px solid var(--line3)}
+  .theme button{background:transparent;border:0;color:var(--muted);font:600 11px 'JetBrains Mono',monospace;letter-spacing:.14em;padding:6px 10px;cursor:pointer}
+  .theme button.on{background:var(--accent);color:var(--bg)}
+  header{padding:30px 0 4px}
+  .kicker{font:600 11px 'JetBrains Mono',monospace;letter-spacing:.18em;color:var(--accent)}
+  h1{font-size:44px;font-weight:900;letter-spacing:-.02em;margin:8px 0 6px;color:var(--heading)}
+  .lede{margin:0;color:var(--text);opacity:.82;font-size:17px}
+  .tabs{display:flex;border-bottom:1px solid var(--line);margin:20px 0 22px;overflow-x:auto}
+  .tab{background:none;border:0;border-bottom:2px solid transparent;padding:12px 0 10px;margin-right:26px;font:500 12px 'JetBrains Mono',monospace;letter-spacing:.12em;color:var(--muted3);cursor:pointer;text-align:left;text-transform:uppercase;white-space:nowrap}
+  .tab .n{font-weight:600;margin-right:6px}
+  .tab .tm{display:block;font-size:10px;letter-spacing:.04em;margin-top:3px;text-transform:none;opacity:.8}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)} .tab.done .n{color:var(--status)} .tab.done{color:var(--muted)}
+  .main{display:grid;grid-template-columns:430px minmax(0,1fr);gap:22px;align-items:start;padding-bottom:40px}
+  /* reading zone */
+  .side{background:var(--card);border:1px solid var(--line2);border-left:3px solid var(--status);padding:24px 26px;display:flex;flex-direction:column;gap:14px;font-size:16px;line-height:1.65;color:var(--text)}
+  .side h2{font-size:24px;line-height:1.25;margin:0;color:var(--heading);font-weight:700;letter-spacing:-.01em}
+  .side h3{font:600 11px 'JetBrains Mono',monospace;letter-spacing:.16em;color:var(--accent);margin:6px 0 0;text-transform:uppercase}
+  .side p{margin:0} .side b{color:var(--heading);font-weight:600}
+  .muted{color:var(--muted);font-size:14px}
+  .btn{font:600 11.5px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;padding:10px 14px;background:transparent;color:var(--text);border:1px solid var(--line3);cursor:pointer}
+  .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+  .btn.primary{color:var(--accent);border-color:var(--accent)} .btn.go{color:var(--status);border-color:var(--status)}
+  .btn.sm{padding:3px 10px;font-size:14px;letter-spacing:0} .btn:disabled{opacity:.35;cursor:not-allowed}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .between{justify-content:space-between} .grow{flex:1}
+  .slider{display:flex;flex-direction:column;gap:4px}
+  .slider label{display:flex;justify-content:space-between;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.06em;color:var(--muted)} .slider label span{color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .call{padding:12px 14px;border:1px solid var(--line2);border-left:3px solid;font-size:15px}
+  .call.task{background:var(--taskbg);border-left-color:var(--accent)} .call.ok{background:var(--okbg);border-left-color:var(--status)}
+  .call.bad{background:var(--badbg);border-left-color:var(--glitch)} .call.hint{background:var(--hintbg);border-left-color:var(--warn)}
+  .stepdots{display:flex;gap:4px} .stepdots span{flex:1;height:2px;background:var(--line2)} .stepdots span.on{background:var(--accent)}
+  .count{min-width:22px;text-align:center;font:600 14px 'JetBrains Mono',monospace;color:var(--heading)}
+  .toggle{display:inline-flex;border:1px solid var(--line3)}
+  .toggle button{border:0;background:transparent;padding:5px 11px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.1em;cursor:pointer;color:var(--muted)}
+  .toggle button.on{background:var(--accent);color:var(--bg)}
+  select{font:500 13px 'JetBrains Mono',monospace;padding:5px 8px;border:1px solid var(--line3);background:var(--card);color:var(--text)}
+  .part{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line2);background:var(--inset)}
+  .part .ic{font-size:18px;width:24px;text-align:center} .part .nm{font-weight:600;line-height:1.2;color:var(--heading);font-size:15px}
+  .part .sp{font:500 11.5px 'JetBrains Mono',monospace;color:var(--muted)}
+  .budget{height:4px;background:var(--line2);margin-top:6px} .budget div{height:100%;background:var(--status);transition:width .2s} .budget.over div{background:var(--glitch)}
+  .cases,.qprog{display:flex;flex-direction:column;gap:6px}
+  .case{display:flex;align-items:center;gap:10px;padding:8px 11px;border:1px solid var(--line2);background:var(--inset);font-size:14px}
+  .case .st{width:18px;text-align:center;font-family:'JetBrains Mono',monospace}
+  .case.pass{border-color:var(--status);background:var(--okbg)} .case.fail{border-color:var(--glitch);background:var(--badbg)}
+  .case.run{border-color:var(--accent);background:var(--taskbg)} .case.locked{color:var(--muted3)}
+  .case .pct{margin-left:auto;font:500 12px 'JetBrains Mono',monospace;color:var(--muted)}
+  .verdict{font-size:18px;font-weight:800;color:var(--heading)}
+  .ws{display:flex;flex-direction:column;gap:6px}
+  .wsrow{border:1px solid var(--line2);background:var(--inset);padding:9px 11px}
+  .wsrow.ok{border-color:var(--status);background:var(--okbg)} .wsrow.bad{border-color:var(--glitch);background:var(--badbg)}
+  .wsrow .top{display:flex;align-items:center;gap:8px}
+  .wsrow .lb{font-weight:600;font-size:14.5px;flex:1;line-height:1.3;color:var(--heading)}
+  .wsrow .fm{font:500 11.5px 'JetBrains Mono',monospace;color:var(--muted);margin-top:2px}
+  .wsrow input{width:96px;font:600 14px 'JetBrains Mono',monospace;padding:5px 7px;border:1px solid var(--line3);background:var(--card);color:var(--heading);text-align:right}
+  .wsrow .st{width:16px;text-align:center;font-weight:800} .wsrow.ok .st{color:var(--status)} .wsrow.bad .st{color:var(--glitch)}
+  .wsrow .fb{font-size:13.5px;margin-top:5px} .wsrow .note{font-size:13px;color:var(--status);margin-top:3px}
+  .link{background:none;border:0;padding:0;color:var(--accent);font:500 12px 'JetBrains Mono',monospace;cursor:pointer;text-decoration:underline}
+  details summary{cursor:pointer;font-weight:600}
+  /* simulation zone: follows the theme */
+  .stagebox{--sbg:#03050b;--sline:#1b2f4a;--sline3:#1d4a6a;--stext:#dbe6f7;--shead:#fff;--smuted:#9cb6d6;--sfaint:#6f8aab;--sacc:#00f0ff;--shot:#ff2bd6;--sok:#7dffb3;
+    --sinset:#070d1a;--sokbg:rgba(125,255,179,.08);--sbadbg:rgba(255,43,214,.09);--sshadow:0 10px 40px rgba(3,5,11,.25);
+    background:var(--sbg);border:1px solid var(--sline3);color:var(--stext);box-shadow:var(--sshadow)}
+  [data-theme=day] .stagebox{--sbg:#fff;--sline:#dce4ee;--sline3:#cfd9e6;--stext:#1a2638;--shead:#07101e;--smuted:#4f6480;--sfaint:#6a7d96;--sacc:#0089a6;--shot:#c4168f;--sok:#0f9d63;
+    --sinset:#f7f9fc;--sokbg:#eaf8f1;--sbadbg:#fdeef8;--sshadow:0 1px 3px rgba(7,16,30,.05)}
+  .phead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--sline);font:600 11px 'JetBrains Mono',monospace;letter-spacing:.16em;color:var(--sacc)}
+  .live{color:var(--sok)} .live::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sok);margin-right:8px;vertical-align:middle;animation:pulse 1.6s infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  canvas{display:block;width:100%;height:auto}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--sline)}
+  .m{padding:10px 14px;border-right:1px solid var(--sline);display:flex;flex-direction:column-reverse} .m:last-child{border-right:0}
+  .m b{font:600 19px 'JetBrains Mono',monospace;color:var(--shead)} .m span{font:500 10px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--sfaint)}
+  .m.bad b{color:var(--shot)} .m.ok b{color:var(--sok)}
+  #chartWrap{display:none;border-top:1px solid var(--sline);padding:8px 10px 10px}
+  .legend{display:flex;gap:14px;font:500 11px 'JetBrains Mono',monospace;color:var(--sfaint);margin-top:6px}
+  .legend i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}
+  #quiz{padding:24px 26px;min-height:440px;font-size:16px;line-height:1.6}
+  .qtag{display:inline-block;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--sacc);border:1px solid var(--sline3);padding:3px 8px}
+  .qtext{font-size:19px;line-height:1.55;margin:14px 0 18px;color:var(--shead)}
+  .qtext b{color:var(--shead)}
+  .opt{display:block;width:100%;text-align:left;border:1px solid var(--sline3);background:var(--sinset);padding:13px 15px;margin-bottom:8px;font:inherit;font-size:15.5px;color:var(--stext);cursor:pointer}
+  .opt:hover:not(:disabled){border-color:var(--sacc)} .opt:disabled{cursor:default}
+  .opt.right{border-color:var(--sok);background:var(--sokbg)} .opt.wrong{border-color:var(--shot);background:var(--sbadbg)} .opt.dim{opacity:.45}
+  .expl{padding:12px 14px;margin:6px 0 12px;font-size:15px;line-height:1.6;border-left:3px solid}
+  .expl.ok{background:var(--sokbg);border-color:var(--sok)} .expl.bad{background:var(--sbadbg);border-color:var(--shot)}
+  #quiz .muted{color:var(--smuted)}
+</style>
+</head>
+<body data-theme="day">
+<div class="wrap">
+  <nav>
+    <div class="prompt"><b>mlv@sysdesign</b>:~$ ./learn load_balancing</div>
+    <div class="links"><a class="on" href="#">LESSONS</a><a href="#">SANDBOX</a><a href="#">PROGRESS</a></div>
+  </nav>
+  <header>
+    <div class="kicker">LESSON 05 // SCALING</div>
+    <h1>Load Balancing</h1>
+    <p class="lede">Spread traffic across many servers so no single machine melts.</p>
+  </header>
+  <div class="tabs" id="tabs"></div>
+  <div class="main">
+    <div class="side" id="side"></div>
+    <div class="stagebox">
+      <div class="phead"><span>LIVE SIMULATION</span><span class="live">LIVE</span></div>
+      <div id="quiz" style="display:none"></div>
+      <canvas id="sim"></canvas>
+      <div class="metrics">
+        <div class="m" id="mIn"><b>0</b><span>req/s in</span></div>
+        <div class="m" id="mServed"><b>0</b><span>served/s</span></div>
+        <div class="m" id="mDrop"><b>0%</b><span>failed</span></div>
+        <div class="m" id="mWait"><b>–</b><span>response</span></div>
+      </div>
+      <div id="chartWrap">
+        <canvas id="chart"></canvas>
+        <div class="legend"><span><i style="background:var(--sfaint)"></i>incoming</span><span><i style="background:var(--sok)"></i>served</span><span><i style="background:var(--shot)"></i>dropped</span><span><i style="background:var(--sline3)"></i>case boundary</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const W = 760, H = 420;
+const cv = document.getElementById('sim'), ctx = cv.getContext('2d');
+const ch = document.getElementById('chart'), cctx = ch.getContext('2d');
+const CW = 760, CH = 120;
+function fitCanvas(c, g, w, h){ const r = window.devicePixelRatio || 1; c.width = w*r; c.height = h*r; g.setTransform(r,0,0,r,0,0); }
+fitCanvas(cv, ctx, W, H); fitCanvas(ch, cctx, CW, CH);
+
+const REQ_PER_DOT = 50, TIMEOUT = 0.5, NET_MS = 40, MAX_FAIL = 0.02;
+const BUDGET = 500, PRICE = {small:100, big:300, lb:50}, CAP = {small:1000, big:3000};
+const PRACTICE_MAX = 500;
+const COLORS = ['#00f0ff','#7dffb3','#ffd166','#b18cff','#ff9f43','#5ab0ff'];
+const NAMES = 'ABCDEF';
+const USERS = {x:80, y:210}, LBP = {x:320, y:210}, SX = 620;
+const fmt = n => Math.round(n).toLocaleString();
+const RULES = {rr:'Round robin', random:'Random', least:'Least busy'};
+
+const EXAMPLES = [
+  {name:'Example 1', desc:'100 req/s', at:() => 100, dur:3, from:1},
+  {name:'Example 2', desc:'300 req/s', at:() => 300, dur:3, from:1},
+  {name:'Example 3', desc:'500 req/s', at:() => 500, dur:3, from:1},
+];
+const burst = t => 1 + 0.1*Math.sin(t*2.3);
+const HIDDEN = [
+  {name:'Normal day', desc:'800 req/s', need:800, at:t => Math.min(800, 800*t), dur:5, from:1.5},
+  {name:'Lunch rush', desc:'2,000 req/s', need:2000, at:t => Math.min(2000, 2000*t), dur:6, from:1.5},
+  {name:'Viral peak', desc:'3,000 req/s, bursting to 3,300', need:3300, at:t => Math.min(1, t)*3000*burst(t), dur:8, from:1.5},
+  {name:'Sudden spike', desc:'300 → 3,000+ req/s in an instant', need:3300, at:t => t < 1.5 ? 300 : 3000*burst(t), dur:7, from:1.5},
+  {name:'Server crash at peak', desc:'2,500 req/s, then your biggest server dies', need:2500, crash:true, at:t => Math.min(2500, 2500*t), crashAt:1.5, dur:8, from:3.5},
+];
+
+const S = {
+  stage: 0, learnStep: 0, traffic: 400, servers: [], hasLB: false, algo: 'rr', rr: 0,
+  dots: [], events: [], nextSpawn: Infinity, now: 0,
+  brokenSince: null, problemBroken: false, killAt: null, killIdx: null,
+  build: {small:1, big:0, lb:false, algo:'rr'}, practice: 200,
+  run: null,          // active test run (examples or submit)
+  exResults: null,    // last example results
+  samples: [], done: [false,false,false,false,false,false],
+  ws: {}, quiz: {i:0, picked:{}, finished:false}
+};
+
+/* ---------- napkin-math worksheet ---------- */
+const PLAN = {small:4, big:0, lb:true};
+const WS = [
+  {id:'avg', label:'Average traffic', formula:'26,000,000 requests ÷ 86,400 seconds in a day', unit:'req/s', val:300, ok:v => v >= 290 && v <= 310,
+    why:v => Math.abs(v-7222) < 400 ? 'That divides by 3,600, the seconds in an <b>hour</b>. A day has 86,400.' : 'Requests per day ÷ seconds per day (86,400).'},
+  {id:'peak', label:'Peak traffic', formula:'average × 10', unit:'req/s', val:3000, ok:v => v >= 2900 && v <= 3100,
+    why:v => v < 1000 ? 'The busiest hour is <b>10×</b> the average. Multiply by 10.' : 'Your average × 10.'},
+  {id:'burst', label:'Room for bursts (+10%)', formula:'peak × 1.1', unit:'req/s', val:3300, ok:v => v >= 3250 && v <= 3350,
+    why:() => 'Real traffic wobbles above the peak. Add 10%: peak × 1.1.'},
+  {id:'servers', label:'Small servers needed', formula:'bursts ÷ 1,000 per server, rounded up', unit:'servers', val:4, ok:v => v === 4,
+    why:v => (v > 3 && v < 4) || v === 3 ? '3,300 ÷ 1,000 = 3.3. You can’t buy 0.3 of a server, so round <b>up</b>.' : 'Divide by what one server handles (1,000), then round up.'},
+  {id:'spare', label:'Capacity left if one crashes', formula:'(servers − 1) × 1,000', unit:'req/s', val:3000, ok:v => v === 3000,
+    why:() => 'Take one server away, then multiply what’s left by 1,000.', note:'Enough for the ~2,500 req/s crash scenario ✓'},
+  {id:'cost', label:'Monthly cost', formula:'servers × $100 + $50 load balancer', unit:'$', val:450, ok:v => v === 450,
+    why:() => '4 × $100, plus $50 for the load balancer.', note:'Within the $500 budget ✓'},
+];
+const planDone = () => WS.every(w => S.ws[w.id] && S.ws[w.id].ok);
+function wsRow(w){
+  const st = S.ws[w.id], cls = st ? (st.ok ? 'ok' : 'bad') : '';
+  return `<div class="wsrow ${cls}" id="ws-${w.id}"><div class="top"><div class="lb">${w.label}<div class="fm">${w.formula}</div></div>
+    <input inputmode="decimal" data-ws="${w.id}" value="${st ? st.raw : ''}" placeholder="${w.unit}"><span class="st">${st ? (st.ok ? '✓' : '✗') : ''}</span></div>
+    <div class="fb">${st && !st.ok ? '✗ ' + w.why(st.v) + ` <button class="link" data-act="reveal-${w.id}">show answer</button>` : ''}</div>
+    ${st && st.ok && w.note ? `<div class="note">${w.note}</div>` : ''}</div>`;
+}
+
+/* ---------- quick check ---------- */
+const QUIZ = [
+  {tag:'Napkin math', q:'A ticket site gets <b>25.9 million requests a day</b>. Its busiest moment is <b>20× the average</b>. Each server handles <b>2,000 req/s</b>. How many servers does it need at peak, before adding a spare?',
+   opts:[
+    {t:'1 server', why:'That uses the <b>average</b> (≈300 req/s). Sites have to survive their <b>peak</b>: 300 × 20 = 6,000 req/s.'},
+    {t:'3 servers', ok:true, why:'25,900,000 ÷ 86,400 ≈ 300 req/s average → × 20 = 6,000 at peak → ÷ 2,000 = <b>3 servers</b>.'},
+    {t:'4 servers', why:'Good instinct to keep a spare, and in real life 4 is a smart buy! But the question asked <i>before</i> adding a spare: 6,000 ÷ 2,000 = 3.'},
+    {t:'72 servers', why:'You divided by 3,600 (seconds in an <b>hour</b>) instead of 86,400 (seconds in a <b>day</b>).'}]},
+  {tag:'Diagnose', q:'You run 3 servers. <b>Server A is at 100% and dropping requests</b>, while B and C sit idle. What’s the most likely problem?',
+   opts:[
+    {t:'The servers are too small', why:'If they were too small, <b>all three</b> would be busy. Idle servers mean traffic never reaches them.'},
+    {t:'There’s no load balancer, so everyone hits one address', ok:true, why:'It’s exactly what you saw in Learn step 1. Without something spreading requests, extra servers just sit there.'},
+    {t:'There’s too much traffic', why:'Too much traffic would overload all three servers, not just one.'},
+    {t:'Round robin is picking badly', why:'Round robin would spread requests evenly. Two idle servers mean nothing is spreading requests at all.'}]},
+  {tag:'Reliability', q:'Your site needs <b>3,000 req/s</b> at peak. Which setup survives <b>one server crashing</b> at peak?',
+   opts:[
+    {t:'1 big server (3,000 req/s)', why:'If it dies, nothing is left. That’s a <b>single point of failure</b>.'},
+    {t:'3 small servers (1,000 each) + load balancer', why:'Exactly enough while all three are up, but losing one leaves only 2,000.'},
+    {t:'4 small servers + load balancer', ok:true, why:'Losing one still leaves 3,000. Keeping one spare server like this is called <b>N+1</b>.'},
+    {t:'4 small servers, no load balancer', why:'Without a load balancer only one server gets traffic, so it fails long before anything crashes.'}]},
+  {tag:'Balancing rules', q:'A <b>big server (3,000 req/s)</b> and a <b>small server (1,000 req/s)</b> sit behind a load balancer using <b>round robin</b>. Traffic hits 3,000 req/s. What happens?',
+   opts:[
+    {t:'Both handle it comfortably', why:'Round robin gives each server 1,500, and the small one can only take 1,000.'},
+    {t:'The small server overloads', ok:true, why:'Round robin splits <b>evenly</b>, whatever the size. A <b>least busy</b> (or weighted) rule sends more to the big one.'},
+    {t:'The big server overloads', why:'The big one gets 1,500 of its 3,000 capacity. It’s barely half busy.'},
+    {t:'The load balancer crashes', why:'Load balancers just pass requests along, and 3,000 req/s is easy for them. The weak spot is the small server.'}]},
+];
+const quizEl = document.getElementById('quiz');
+function renderQuiz(){
+  const Q = S.quiz;
+  if (Q.finished){
+    const score = QUIZ.filter((q,i) => q.opts[Q.picked[i]] && q.opts[Q.picked[i]].ok).length;
+    quizEl.innerHTML = `<span class="qtag">Results</span><div class="qtext"><b>${score} / ${QUIZ.length}</b> correct${score === QUIZ.length ? ' 🎉 Lesson complete!' : ''}</div>
+      ${QUIZ.map((q,i) => { const ok = q.opts[Q.picked[i]] && q.opts[Q.picked[i]].ok; return `<div class="case ${ok?'pass':'fail'}"><span class="st">${ok?'✓':'✗'}</span><span>${q.tag}</span></div>`; }).join('')}
+      <div class="row" style="margin-top:14px">${score < QUIZ.length ? `<button class="btn primary" data-q="retry">Retry the ones I missed</button>` : `<button class="btn go">Next lesson: Caching →</button>`}</div>`;
+    return;
+  }
+  const q = QUIZ[Q.i], p = Q.picked[Q.i], answered = p != null;
+  quizEl.innerHTML = `<div class="row between"><span class="qtag">${q.tag}</span><span class="muted">Question ${Q.i+1} of ${QUIZ.length}</span></div>
+    <div class="qtext">${q.q}</div>
+    ${q.opts.map((o,k) => { let cls = ''; if (answered){ if (o.ok) cls = 'right'; else if (k === p) cls = 'wrong'; else cls = 'dim'; }
+      return `<button class="opt ${cls}" data-q="pick" data-k="${k}" ${answered?'disabled':''}>${String.fromCharCode(65+k)}. ${o.t}</button>`; }).join('')}
+    ${answered ? (q.opts[p].ok ? `<div class="expl ok">✅ <b>Right.</b> ${q.opts[p].why}</div>`
+      : `<div class="expl bad">❌ <b>Not quite.</b> ${q.opts[p].why}</div><div class="expl ok">✅ ${q.opts.find(o=>o.ok).why}</div>`) +
+      `<button class="btn primary" data-q="next">${Q.i < QUIZ.length-1 ? 'Next question →' : 'See results'}</button>` : ''}`;
+}
+quizEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  const Q = S.quiz;
+  if (b.dataset.q === 'pick'){ Q.picked[Q.i] = +b.dataset.k; }
+  else if (b.dataset.q === 'next'){ const miss = QUIZ.findIndex((q,i) => i > Q.i && Q.picked[i] == null); if (miss >= 0) Q.i = miss; else { Q.finished = true; if (QUIZ.every((q,i)=>q.opts[Q.picked[i]].ok)) S.done[5] = true; renderTabs(); } }
+  else if (b.dataset.q === 'retry'){ QUIZ.forEach((q,i) => { if (!q.opts[Q.picked[i]].ok) delete Q.picked[i]; }); Q.i = QUIZ.findIndex((q,i) => Q.picked[i] == null); Q.finished = false; }
+  renderQuiz(); renderSide();
+});
+
+/* ---------- topology ---------- */
+function makeServers(list){
+  return list.map((kind, i) => ({ i, kind, cap:CAP[kind], service: REQ_PER_DOT/CAP[kind], qmax: Math.round(TIMEOUT*CAP[kind]/REQ_PER_DOT), inflight:0, name:'Server '+NAMES[i], color:COLORS[i],
+    alive:true, killedAt:null, detected:false, queue:[], busy:null, freeAt:0, util:0, lastDrop:-9, lastServe:-9 }));
+}
+function setTopo(list, lb, algo){ S.servers = makeServers(list); S.hasLB = lb; S.algo = algo || 'rr'; S.rr = 0; S.dots = []; S.events = []; S.killAt = null; }
+function buildList(b){ return [...Array(b.small).fill('small'), ...Array(b.big).fill('big')]; }
+function smalls(n){ return Array(n).fill('small'); }
+function applyBuildTopo(){ const b = S.build; setTopo(buildList(b), b.lb, b.algo); }
+function cost(b){ return b.small*PRICE.small + b.big*PRICE.big + (b.lb ? PRICE.lb : 0); }
+function capacity(b){ const l = buildList(b); if (!l.length) return 0; return b.lb ? l.reduce((a,k) => a + CAP[k], 0) : CAP[l[0]]; }
+
+function serverY(i){ const n = S.servers.length; if (n === 1) return H/2; const gap = Math.min(92, 340/(n-1)); return H/2 + (i-(n-1)/2)*gap; }
+function rate(){ return S.traffic / REQ_PER_DOT; }
+function expo(r){ return -Math.log(1-Math.random())/r; }
+function setTraffic(v){ S.traffic = v; S.nextSpawn = rate() > 0 ? S.now + expo(rate()) : Infinity; }
+function setTrafficSoft(v){ if (v === S.traffic) return; setTraffic(v); } // arrivals are memoryless, so resampling on change is fair
+
+/* ---------- requests ---------- */
+function addDot(d){ d.t = 0; S.dots.push(d); }
+function spawn(){
+  if (!S.servers.length) return;
+  const jy = (Math.random()-.5)*18;
+  if (S.hasLB){
+    addDot({x0:USERS.x+45, y0:USERS.y+jy, x1:LBP.x-52, y1:LBP.y, dur:.32, color:'#d8f6ff', r:3.2, arrive:routeFromLB});
+  } else {
+    const s = S.servers[0];
+    addDot({x0:USERS.x+45, y0:USERS.y+jy, x1:SX-62, y1:serverY(0), dur:.6, color:s.color, r:3.2, arrive:() => arriveServer(s, SX-62, serverY(0))});
+  }
+}
+function load(s){ return (s.queue.length + (s.busy ? 1 : 0) + s.inflight) * s.service; }
+function pick(){
+  const c = S.servers.filter(s => !s.detected);
+  if (!c.length) return null;
+  if (S.algo === 'random') return c[Math.floor(Math.random()*c.length)];
+  if (S.algo === 'least') return c.reduce((a,b) => load(b) < load(a) ? b : a);
+  return c[(S.rr++) % c.length];
+}
+function routeFromLB(){
+  const s = pick();
+  if (!s){ drop(LBP.x, LBP.y, null); return; }
+  const y = serverY(s.i); s.inflight++;
+  addDot({x0:LBP.x+52, y0:LBP.y, x1:SX-62, y1:y, dur:.36, color:s.color, r:3.2, arrive:() => { s.inflight--; arriveServer(s, SX-62, y); }});
+}
+function arriveServer(s, x, y){
+  if (!s.alive || s.queue.length >= s.qmax){ drop(x, y, s); return; }
+  s.queue.push(S.now);
+}
+function measuring(){ const r = S.run; return r && !r.done && (S.now - r.t0) >= r.list[r.i].from; }
+function drop(x, y, s){
+  S.events.push({t:S.now, type:'drop'});
+  if (s) s.lastDrop = S.now;
+  if (measuring()) S.run.hd++;
+  S.dots.push({fall:true, x, y, vy:-40, vx:-20 - Math.random()*30, life:1, color:'#ff2bd6', r:3.2});
+}
+function serve(s){
+  S.events.push({t:S.now, type:'serve', wait:S.now - s.busy.enq});
+  s.lastServe = S.now;
+  if (measuring()) S.run.hs++;
+  const y = serverY(s.i);
+  addDot({x0:SX-62, y0:y+8, x1:USERS.x+45, y1:USERS.y+14, dur:.55, color:'rgba(125,255,179,.35)', r:2.2});
+}
+function stats(){
+  const cut = S.now - 1;
+  S.events = S.events.filter(e => e.t >= cut);
+  let sv = 0, dr = 0, w = 0;
+  for (const e of S.events){ if (e.type === 'serve'){ sv++; w += e.wait; } else dr++; }
+  return { served: sv*REQ_PER_DOT, dropped: dr*REQ_PER_DOT, dropPct: (sv+dr) ? dr/(sv+dr) : 0, ms: sv ? (w/sv)*1000 + NET_MS : null };
+}
+
+/* ---------- test runner (examples + hidden cases) ---------- */
+function startRun(kind){
+  const list = kind === 'submit' ? HIDDEN : EXAMPLES;
+  S.run = {kind, list, i:0, t0:S.now, hs:0, hd:0, results:[], done:false};
+  if (kind === 'submit'){ S.samples = []; S.boundaries = []; }
+  startCase();
+  renderSide();
+}
+function startCase(){
+  applyBuildTopo(); setTraffic(0);
+  const r = S.run; r.t0 = S.now; r.hs = 0; r.hd = 0; r.crashed = false;
+  if (r.kind === 'submit') S.boundaries.push(S.samples.length);
+}
+function runTick(){
+  const r = S.run; if (!r || r.done) return;
+  const c = r.list[r.i], el = S.now - r.t0;
+  setTrafficSoft(c.at(el));
+  if (c.crash && !r.crashed && el >= c.crashAt){
+    r.crashed = true;
+    const alive = S.servers.filter(s => s.alive);
+    if (alive.length){ const big = alive.reduce((a,b) => b.cap > a.cap ? b : a); killServer(big); }
+  }
+  if (el >= c.dur){
+    const pct = r.hd / Math.max(1, r.hs + r.hd);
+    const pass = pct < MAX_FAIL && r.hs > 0;
+    r.results.push({pass, pct});
+    if (!pass && r.kind === 'submit'){ r.done = true; r.failedAt = r.i; finishRun(); return; }
+    r.i++;
+    if (r.i >= r.list.length){ r.done = true; finishRun(); return; }
+    startCase(); renderSide();
+  }
+}
+function finishRun(){
+  const r = S.run;
+  if (r.kind === 'examples'){ S.exResults = r.results; S.run = null; applyBuildTopo(); setTraffic(S.practice); }
+  else { r.accepted = r.results.length === HIDDEN.length && r.results.every(x => x.pass); if (r.accepted) S.done[3] = true; setTrafficSoft(0); renderTabs(); }
+  renderSide();
+}
+function killServer(s){ s.alive = false; s.killedAt = S.now; s.queue.length = 0; s.busy = null; }
+
+/* ---------- lesson content ---------- */
+const LEARN = [
+  { title:'Step 1: Add more servers', text:'The obvious fix: run <b>three copies</b> of your shop. But look closely. Shoppers only know <b>one address</b>, so every request still lands on Server A. B and C sit idle.',
+    setup(){ setTopo(smalls(3),false); setTraffic(1500); } },
+  { title:'Step 2: Put a load balancer in front', text:'Shoppers now talk to the <b>load balancer</b>. It doesn’t do the work itself. It just passes each request on to a server, and now all three share the load.',
+    setup(){ setTopo(smalls(3),true,'rr'); setTraffic(1500); } },
+  { title:'Step 3: Round robin, take turns', text:'Watch the colours: <b>A, B, C, A, B, C…</b> Each new request goes to the next server in line. It’s simple, and fair when the servers are the same size.',
+    setup(){ setTopo(smalls(3),true,'rr'); setTraffic(1500); } },
+  { title:'Step 4: Health checks', text:'The load balancer checks on every server every few seconds. In a moment <b>Server C will crash</b>. A few requests get lost, then the health check notices and traffic flows only to A and B.',
+    setup(){ setTopo(smalls(3),true,'rr'); setTraffic(1500); S.killAt = S.now + 2; S.killIdx = 2; }, replay:true },
+  { title:'Recap', text:'<b>Servers</b> do the work. A <b>load balancer</b> spreads requests across them. <b>Health checks</b> route around broken servers. Now it’s your turn, with a real budget.',
+    setup(){ setTopo(smalls(3),true,'rr'); setTraffic(1500); } }
+];
+
+function hintFor(ci){
+  const b = S.build, c = HIDDEN[ci], n = b.small + b.big, cap = capacity(b);
+  if (n > 1 && !b.lb) return 'Your extra servers sat idle. Shoppers only know one address, so something has to spread the traffic.';
+  if (c.crash){
+    const l = buildList(b); const rest = b.lb ? l.reduce((a,k)=>a+CAP[k],0) - Math.max(...l.map(k=>CAP[k])) : 0;
+    return `When one machine dies, the others must carry its load. Without your biggest server you can handle about <b>${fmt(rest)} req/s</b>, but this case needs <b>${fmt(c.need)}</b>.`;
+  }
+  if (b.lb && b.small && b.big && b.algo === 'rr') return 'Round robin gives every server the <b>same share</b>, even the small ones. Is there a rule that sends more to whoever has room?';
+  if (cap < c.need) return `Quick maths: this case needs <b>${fmt(c.need)} req/s</b>, and your design handles about <b>${fmt(cap)}</b>.`;
+  if (cap < c.need * 1.15) return 'Your servers would be almost 100% busy. Real traffic comes in bursts, so leave some headroom.';
+  return 'Look at which server turned red first.';
+}
+
+/* ---------- UI ---------- */
+const side = document.getElementById('side'), tabs = document.getElementById('tabs');
+const TABS = ['The problem','Learn','Build','Submit','The math','Quick check'];
+const TIMES = ['~1 min','~3 min','~4 min','~2 min','~3 min','~2 min'];
+function renderTabs(){
+  tabs.innerHTML = TABS.map((t,i) => `<button class="tab ${i===S.stage?'active':''} ${S.done[i]&&i!==S.stage?'done':''}" data-go="${i}"><span class="n">${S.done[i]&&i!==S.stage?'✓':i+1}</span>${t}<span class="tm">${TIMES[i]}</span></button>`).join('');
+}
+tabs.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(+b.dataset.go); });
+
+function partRow(ic, nm, sp, ctl){ return `<div class="part"><span class="ic">${ic}</span><div class="grow"><div class="nm">${nm}</div><div class="sp">${sp}</div></div>${ctl}</div>`; }
+function caseList(list, results, run, hidden){
+  return `<div class="cases">${list.map((c,i) => {
+    const r = results[i], running = run && !run.done && run.i === i;
+    let cls = '', st = '○', label = `${c.name} <span class="muted">· ${c.desc}</span>`, pct = '';
+    if (r){ cls = r.pass ? 'pass' : 'fail'; st = r.pass ? '✓' : '✗'; pct = (r.pct*100).toFixed(1)+'% dropped'; }
+    else if (running){ cls = 'run'; st = '⏳'; }
+    else if (hidden){ cls = 'locked'; st = '🔒'; label = `Hidden case ${i+1}`; }
+    return `<div class="case ${cls}"><span class="st">${st}</span><span>${label}</span><span class="pct">${pct}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function renderSide(){
+  let h = '';
+  if (S.stage === 0){
+    h = `<h2>1 · The problem</h2>
+      <p>You run a small online shop on <b>one server</b>. It can handle about <b>1,000 requests per second</b>. Each dot is shoppers’ requests. <b>Watch the shopper’s face</b>: it gets unhappy when the site slows down, and angry when requests fail.</p>
+      <p>Then a video about your shop goes viral. <b>Drag the traffic up</b> and see what happens.</p>
+      <div class="slider"><label>Traffic <span id="tval">${fmt(S.traffic)} req/s</span></label>
+        <input type="range" id="traffic" min="100" max="5000" step="100" value="${S.traffic}"></div>`;
+    if (S.problemBroken) h += `<div class="call bad">💥 <b>Your server can’t keep up.</b> Requests pile up in its queue (the bar under the server), then get <b>dropped</b>. Real shoppers see errors.<br><br>How do big sites survive this?</div>
+      <button class="btn primary" data-act="next">See how →</button>`;
+    else h += `<p class="muted">Keep going until something breaks…</p>`;
+  }
+  else if (S.stage === 1){
+    const st = LEARN[S.learnStep];
+    h = `<div class="stepdots">${LEARN.map((_,i)=>`<span class="${i<=S.learnStep?'on':''}"></span>`).join('')}</div>
+      <h2>${st.title}</h2><p>${st.text}</p>
+      ${st.replay ? `<button class="btn" data-act="replay">↻ Crash Server C again</button>` : ''}
+      <div class="row between"><button class="btn" data-act="lprev" ${S.learnStep===0?'disabled':''}>← Back</button>
+      ${S.learnStep < LEARN.length-1 ? `<button class="btn primary" data-act="lnext">Next →</button>` : `<button class="btn primary" data-act="next">Your turn →</button>`}</div>`;
+  }
+  else if (S.stage === 2){
+    const b = S.build, c = cost(b), over = c > BUDGET, n = b.small + b.big, busy = !!S.run;
+    h = `<h2>3 · Build: fix your shop</h2>
+      <div class="call task"><b>The job.</b> Your shop’s traffic peaks around <b>3,000 req/s</b>, and real traffic bursts above that. Servers crash sometimes, so you must survive <b>losing one</b> during a busy spell.<br>
+      Keep failed requests under <b>2%</b>, within <b>$${BUDGET}/month</b>.</div>
+      <h3>Parts</h3>
+      ${partRow('🖥','Small server', `$${PRICE.small}/mo · ~1,000 req/s`, `<button class="btn sm" data-act="dec-small" ${b.small<=0||busy?'disabled':''}>−</button><span class="count">${b.small}</span><button class="btn sm" data-act="inc-small" ${n>=6||busy?'disabled':''}>+</button>`)}
+      ${partRow('🗄','Big server', `$${PRICE.big}/mo · ~3,000 req/s`, `<button class="btn sm" data-act="dec-big" ${b.big<=0||busy?'disabled':''}>−</button><span class="count">${b.big}</span><button class="btn sm" data-act="inc-big" ${n>=6||busy?'disabled':''}>+</button>`)}
+      ${partRow('⚖️','Load balancer', `$${PRICE.lb}/mo`, `<span class="toggle"><button data-act="lboff" class="${!b.lb?'on':''}" ${busy?'disabled':''}>Off</button><button data-act="lbon" class="${b.lb?'on':''}" ${busy?'disabled':''}>On</button></span>`)}
+      ${b.lb ? `<div class="row between"><span class="muted">Balancing rule</span><select id="algo" ${busy?'disabled':''}>${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${b.algo===k?'selected':''}>${v}</option>`).join('')}</select></div>` : ''}
+      <div><div class="row between"><b>Budget</b><span style="color:${over?'var(--bad)':'inherit'};font-weight:700">$${c} / $${BUDGET} per month</span></div>
+        <div class="budget ${over?'over':''}"><div style="width:${Math.min(100, c/BUDGET*100)}%"></div></div>
+        ${over ? `<p class="muted" style="color:var(--bad)">Over budget by $${c-BUDGET}. Remove something.</p>` : ''}</div>
+      <h3>Try it (small scale)</h3>
+      <div class="slider"><label>Test traffic <span id="tval">${fmt(S.practice)} req/s</span></label>
+        <input type="range" id="traffic" min="50" max="${PRACTICE_MAX}" step="50" value="${S.practice}" ${busy||!n?'disabled':''}>
+        <span class="muted">Your load-testing tool only goes up to ${PRACTICE_MAX} req/s.</span></div>
+      <button class="btn" data-act="examples" ${busy||!n?'disabled':''}>▶ Run examples</button>
+      ${S.run && S.run.kind==='examples' ? caseList(EXAMPLES, S.run.results, S.run, false) : S.exResults ? caseList(EXAMPLES, S.exResults, null, false) + `<p class="muted">Examples are small. Real traffic is much bigger, so do the maths before you submit!</p>` : ''}
+      <button class="btn go" data-act="submit" ${over||busy||!n?'disabled':''}>Submit: run ${HIDDEN.length} hidden cases ▶</button>`;
+  }
+  else if (S.stage === 3){
+    const r = S.run, b = S.build;
+    const design = `${b.small?b.small+' small':''}${b.small&&b.big?' + ':''}${b.big?b.big+' big':''} server${b.small+b.big>1?'s':''}${b.lb?' + load balancer ('+RULES[b.algo].toLowerCase()+')':', no load balancer'} · $${cost(b)}/mo`;
+    h = `<h2>4 · Submit</h2><p class="muted">Your design: ${design}</p>`;
+    if (!r){ h += `<button class="btn go" data-act="submit">Submit ▶</button>`; }
+    else {
+      h += caseList(HIDDEN, r.results, r, true);
+      if (r.done){
+        if (r.accepted) h += `<div class="call ok"><div class="verdict">✅ Accepted</div>All ${HIDDEN.length} hidden cases passed, for <b>$${cost(b)}/month</b> ($${BUDGET-cost(b)} under budget).<br><br>You found it by experimenting. Next, see how an engineer would have predicted it on paper.</div>`;
+        else h += `<div class="call bad"><div class="verdict">❌ Failed on case ${r.failedAt+1} of ${HIDDEN.length}</div><b>${HIDDEN[r.failedAt].name}</b> (${HIDDEN[r.failedAt].desc}): ${(r.results[r.failedAt].pct*100).toFixed(0)}% of requests dropped.</div>
+          <div class="call hint">💡 ${hintFor(r.failedAt)}</div>`;
+        h += `<div class="row">${r.accepted ? `<button class="btn primary" data-act="next">The math behind it →</button><button class="btn" data-act="back">← Build</button>` : `<button class="btn primary" data-act="back">← Back to build</button><button class="btn" data-act="submit">↻ Submit again</button>`}</div>`;
+      } else h += `<p id="runStatus" class="muted"></p>`;
+    }
+  }
+  else if (S.stage === 4){
+    const b = S.build, done = planDone();
+    const same = b.small === PLAN.small && b.big === PLAN.big && b.lb === PLAN.lb;
+    h = `<h2>5 · The math behind it</h2>
+      <p>You found a working design by trying things. Engineers <b>estimate it on paper first</b>, which is cheaper than finding out in production. Start from the raw numbers a business would actually give you:</p>
+      <div class="call task">📈 <b>26 million requests a day</b> · busiest hour is <b>10× the average</b> · bursts <b>+10%</b> above that · must survive <b>losing one server</b> (~2,500 req/s) · budget <b>$${BUDGET}/mo</b> · a small server handles <b>~1,000 req/s</b>.</div>
+      <p class="muted">Press Enter or click away to check each answer.</p>
+      <div class="ws">${WS.map(wsRow).join('')}</div>`;
+    if (done) h += `<div class="call ok">✅ <b>The math says: ${PLAN.small} small servers + a load balancer, $${cost(PLAN)}/mo.</b><br>${same ? 'That’s exactly what you built. Your instinct and the math agree.' : 'Compare that with what you built. Try it in Build and see!'}<br><br>Next time you can <b>start</b> with this, and skip the guesswork.</div>
+      <button class="btn primary" data-act="next">Quick check →</button>`;
+  }
+  else if (S.stage === 5){
+    const Q = S.quiz;
+    h = `<h2>6 · Quick check</h2>
+      <p>Four quick questions, with <b>new numbers</b>, to make sure the idea stuck. Wrong answers explain themselves.</p>
+      <div class="qprog">${QUIZ.map((q,i) => { const p = Q.picked[i]; const st = p == null ? (i === Q.i && !Q.finished ? '▶' : '○') : (q.opts[p].ok ? '✓' : '✗');
+        return `<div class="case ${p == null ? (i === Q.i && !Q.finished ? 'run' : '') : (q.opts[p].ok ? 'pass' : 'fail')}"><span class="st">${st}</span><span>Q${i+1} · ${q.tag}</span></div>`; }).join('')}</div>`;
+  }
+  side.innerHTML = h;
+}
+
+side.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a || a.disabled) return;
+  const act = a.dataset.act, b = S.build;
+  if (act === 'next'){ S.done[S.stage] = true; go(S.stage+1); }
+  else if (act === 'lnext'){ S.learnStep++; LEARN[S.learnStep].setup(); renderSide(); }
+  else if (act === 'lprev'){ S.learnStep--; LEARN[S.learnStep].setup(); renderSide(); }
+  else if (act === 'replay'){ LEARN[S.learnStep].setup(); }
+  else if (act.startsWith('inc-')){ b[act.slice(4)]++; changedBuild(); }
+  else if (act.startsWith('dec-')){ b[act.slice(4)]--; changedBuild(); }
+  else if (act === 'lbon'){ b.lb = true; changedBuild(); }
+  else if (act === 'lboff'){ b.lb = false; changedBuild(); }
+  else if (act === 'examples'){ startRun('examples'); }
+  else if (act === 'submit'){ if (S.stage !== 3) go(3); startRun('submit'); }
+  else if (act === 'back'){ go(2); }
+  else if (act.startsWith('reveal-')){ const w = WS.find(x => x.id === act.slice(7)); S.ws[w.id] = {raw:String(w.val), v:w.val, ok:true}; renderSide(); }
+});
+side.addEventListener('change', e => {
+  const id = e.target.dataset && e.target.dataset.ws; if (!id) return;
+  const w = WS.find(x => x.id === id), raw = e.target.value.trim();
+  if (!raw){ delete S.ws[id]; }
+  else { const v = parseFloat(raw.replace(/[$,\s]/g, '')); S.ws[id] = {raw, v, ok: !isNaN(v) && w.ok(v)}; }
+  const wasDone = planDone();
+  if (wasDone){ renderSide(); return; }
+  const row = document.getElementById('ws-' + id), tmp = document.createElement('div'); tmp.innerHTML = wsRow(w); row.replaceWith(tmp.firstElementChild);
+});
+side.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ws){ e.target.blur(); } });
+side.addEventListener('input', e => {
+  if (e.target.id === 'traffic'){ const v = +e.target.value; setTraffic(v); if (S.stage === 2) S.practice = v; else S.traffic = v; document.getElementById('tval').textContent = fmt(v)+' req/s'; }
+});
+side.addEventListener('change', e => { if (e.target.id === 'algo'){ S.build.algo = e.target.value; changedBuild(); } });
+
+function changedBuild(){ S.exResults = null; applyBuildTopo(); setTraffic(S.practice); renderSide(); }
+
+function go(n){
+  S.stage = n; S.run = null;
+  document.getElementById('chartWrap').style.display = n === 3 ? 'block' : 'none';
+  const quiz = n === 5;
+  if (n === 4){ applyBuildTopo(); setTraffic(1500); }
+  quizEl.style.display = quiz ? 'block' : 'none'; cv.style.display = quiz ? 'none' : 'block';
+  document.querySelector('.metrics').style.display = quiz ? 'none' : 'grid';
+  if (quiz){ setTopo([], false); setTraffic(0); renderQuiz(); }
+  if (n === 0){ setTopo(smalls(1),false); setTraffic(S.traffic); S.brokenSince = null; }
+  if (n === 1){ LEARN[S.learnStep].setup(); }
+  if (n === 2){ applyBuildTopo(); setTraffic(S.practice); }
+  if (n === 3){ applyBuildTopo(); setTraffic(0); S.samples = []; S.boundaries = []; drawChart(); }
+  renderTabs(); renderSide();
+}
+
+/* ---------- simulation tick ---------- */
+let uiAcc = 0, sampAcc = 0, cur = stats();
+function tick(dt){
+  let guard = 0;
+  while (S.nextSpawn <= S.now && guard++ < 500){ spawn(); const r = rate(); S.nextSpawn = r > 0 ? S.nextSpawn + expo(r) : Infinity; }
+  runTick(); // after spawning, so a traffic change (which reschedules) can't starve arrivals
+  if (S.killAt != null && S.now >= S.killAt){ const s = S.servers[S.killIdx]; if (s) killServer(s); S.killAt = null; }
+  for (const s of S.servers){
+    if (!s.alive){ if (!s.detected && S.now - s.killedAt > 1.6) s.detected = true; continue; }
+    let g = 0;
+    while (g++ < 40){
+      if (s.busy && S.now >= s.busy.end){ serve(s); s.freeAt = s.busy.end; s.busy = null; }
+      if (!s.busy && s.queue.length){ const enq = s.queue.shift(); s.busy = {enq, end: Math.max(s.freeAt, enq) + s.service}; }
+      else break;
+    }
+    s.util += ((s.busy ? 1 : 0) - s.util) * Math.min(1, dt*2.5);
+  }
+  for (const d of S.dots){
+    if (d.fall){ d.vy += 420*dt; d.x += d.vx*dt; d.y += d.vy*dt; d.life -= dt*1.1; }
+    else { d.t += dt/d.dur; if (d.t >= 1 && d.arrive){ const f = d.arrive; d.arrive = null; f(); } }
+  }
+  S.dots = S.dots.filter(d => d.fall ? d.life > 0 : d.t < 1);
+  if (S.stage === 0 && !S.problemBroken){
+    if (cur.dropPct > 0.08){ if (S.brokenSince == null) S.brokenSince = S.now; else if (S.now - S.brokenSince > 1){ S.problemBroken = true; renderSide(); } }
+    else S.brokenSince = null;
+  }
+  uiAcc += dt;
+  if (uiAcc > .2){ uiAcc = 0; cur = stats(); updateMetrics(); }
+  if (S.stage === 3 && S.run && !S.run.done){ sampAcc += dt; if (sampAcc > .2){ sampAcc = 0; S.samples.push({traffic:S.traffic, served:cur.served, dropped:cur.dropped}); drawChart(); } }
+}
+function updateMetrics(){
+  const set = (id, v, cls) => { const el = document.getElementById(id); el.firstElementChild.textContent = v; el.className = 'm ' + (cls||''); };
+  set('mIn', fmt(S.traffic));
+  set('mServed', fmt(cur.served));
+  set('mDrop', (cur.dropPct*100).toFixed(0)+'%', cur.dropPct > .02 ? 'bad' : (cur.served ? 'ok' : ''));
+  set('mWait', cur.ms == null ? '–' : fmt(cur.ms)+' ms', cur.ms > 400 ? 'bad' : '');
+  const rs = document.getElementById('runStatus');
+  if (rs && S.run && !S.run.done){ const c = S.run.list[S.run.i], el = S.now - S.run.t0;
+    rs.textContent = `Running case ${S.run.i+1}: ${c.name}… ${Math.max(0, c.dur-el).toFixed(0)}s`; }
+}
+
+/* ---------- drawing: style A (friendly icons) + shoppers whose faces react ---------- */
+const DOTC = {'#00f0ff':'#3b82f6','#7dffb3':'#10b981','#ffd166':'#f59e0b','#b18cff':'#8b5cf6','#ff9f43':'#f97316','#5ab0ff':'#0ea5e9',
+  '#d8f6ff':'#64748b','#ff2bd6':'#ef4444','rgba(125,255,179,.35)':'rgba(16,185,129,.4)'};
+const C = c => DOTC[c] || c;
+const MOODS = [
+  { word:'happy',    c:'#2563eb', fill:'#eef4ff', stroke:'#c7d7fb', text:'#1e40af' },
+  { word:'waiting…', c:'#d97706', fill:'#fff8e6', stroke:'#fcd58a', text:'#92400e' },
+  { word:'angry!',   c:'#dc2626', fill:'#fff0f0', stroke:'#fca5a5', text:'#b91c1c' }
+];
+let mood = 0, moodHold = 0, lastDraw = 0;
+
+function rr(x, y, w, h, r, fill, stroke, lw){ ctx.beginPath(); ctx.roundRect(x, y, w, h, r); if (fill){ ctx.fillStyle = fill; ctx.fill(); } if (stroke){ ctx.lineWidth = lw || 1.2; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function txt(t, x, y, font, color, align){ ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
+function stroke(color, w, fn){ ctx.beginPath(); fn(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); }
+
+// shopper icon: outline face, scaled from a 40px design (calm eyes when happy)
+function face(cx, cy, m, c){
+  const k = 1.1, P = (x, y) => [cx + x*k, cy + y*k];
+  ctx.beginPath(); ctx.arc(cx, cy, 20*k, 0, Math.PI*2); ctx.lineWidth = 2.4; ctx.strokeStyle = c; ctx.stroke();
+  const dot = (x, y) => { const [px, py] = P(x, y); ctx.beginPath(); ctx.arc(px, py, 2.1, 0, 7); ctx.fillStyle = c; ctx.fill(); };
+  const path = fn => stroke(c, 2.4, fn);
+  const M = (x, y) => ctx.moveTo(...P(x, y)), L = (x, y) => ctx.lineTo(...P(x, y)), Q = (x1, y1, x, y) => ctx.quadraticCurveTo(...P(x1, y1), ...P(x, y));
+  if (m === 0){ path(() => { M(-11, -3); Q(-7, -7, -3, -3); M(3, -3); Q(7, -7, 11, -3); }); path(() => { M(-6, 5); Q(0, 9, 6, 5); }); }
+  else if (m === 1){ dot(-7, -4); dot(7, -4); path(() => { M(-6, 7); L(6, 7); }); }
+  else { dot(-7, -3); dot(7, -3); path(() => { M(-12, -11); L(-4, -7); M(12, -11); L(4, -7); }); path(() => { M(-7, 10); Q(0, 5, 7, 10); }); }
+}
+
+function rackIcon(x, y, color){
+  rr(x, y-14, 18, 28, 3, '#ffffff', color, 2);
+  stroke(color, 2, () => { ctx.moveTo(x+4, y-5); ctx.lineTo(x+14, y-5); ctx.moveTo(x+4, y+4); ctx.lineTo(x+14, y+4); });
+}
+
+function draw(){
+  const dt = Math.min(.1, S.now - lastDraw); lastDraw = S.now;
+  // shoppers' mood follows how many requests fail (and how slow replies are)
+  const target = cur.dropPct > .05 ? 2 : (cur.dropPct > .005 || cur.ms > 200) ? 1 : 0;
+  if (target !== mood){ moodHold += dt; if (moodHold > (target > mood ? .4 : 1.2)){ mood = target; moodHold = 0; } } else moodHold = 0;
+
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#e2e8f0';
+  for (let x = 9; x < W; x += 18) for (let y = 9; y < H; y += 18) ctx.fillRect(x, y, 1.4, 1.4);
+
+  if (S.run){ const c = S.run.list[S.run.i] || S.run.list[S.run.list.length-1];
+    const t = S.run.done ? (S.run.kind === 'submit' ? (S.run.accepted ? 'All cases passed' : 'Stopped at first failure') : '') : `${S.run.kind === 'submit' ? 'Hidden case' : 'Example'} ${S.run.i+1}: ${c.name}`;
+    txt(t, W/2, 24, '600 13px Inter', '#0089a6'); }
+
+  const SL = SX - 62;
+  if (S.hasLB){
+    stroke('#d3dbe7', 2, () => { ctx.moveTo(USERS.x+54, USERS.y); ctx.lineTo(LBP.x-48, LBP.y); });
+    S.servers.forEach(s => { const y = serverY(s.i), hot = S.now - s.lastDrop < .6;
+      ctx.setLineDash(s.detected ? [5,5] : []);
+      stroke(s.detected || hot ? '#fecaca' : '#d3dbe7', 2, () => { ctx.moveTo(LBP.x+48, LBP.y); ctx.bezierCurveTo(LBP.x+130, LBP.y, SL-90, y, SL, y); });
+      ctx.setLineDash([]);
+      if (s.detected) txt('health check ✖', (LBP.x+SL)/2 + 20, (LBP.y+y)/2 + 14, '600 11px Inter', '#dc2626'); });
+  } else {
+    S.servers.forEach(s => { if (s.i === 0) stroke('#d3dbe7', 2, () => { ctx.moveTo(USERS.x+54, USERS.y); ctx.lineTo(SL, serverY(0)); });
+      else txt('no route here', SL-70, serverY(s.i), '12px Inter', '#94a3b8'); });
+  }
+  if (!S.servers.length) txt('Add a server to get started', SX, H/2, '13px Inter', '#94a3b8');
+
+  // shoppers card: one face icon whose mood follows failures and slow replies
+  const M = MOODS[mood], shake = mood === 2 ? Math.sin(S.now*38)*1.3 : 0;
+  rr(USERS.x-54, USERS.y-52, 108, 104, 18, M.fill, M.stroke, 1.4);
+  face(USERS.x + shake, USERS.y - 12, mood, M.c);
+  txt(fmt(S.traffic) + ' req/s', USERS.x, USERS.y + 32, '600 11px "JetBrains Mono"', M.text);
+  txt('Shoppers', USERS.x, USERS.y + 68, '600 13px Inter', '#1a2638');
+  txt(M.word, USERS.x, USERS.y + 85, '600 12px Inter', M.text);
+
+  if (S.hasLB){
+    rr(LBP.x-48, LBP.y-38, 96, 76, 16, '#f4efff', '#dccbff', 1.2);
+    stroke('#7c3aed', 2.6, () => { const x = LBP.x - 14, y = LBP.y - 10;
+      ctx.moveTo(x, y); ctx.lineTo(x+12, y); ctx.lineTo(x+24, y-10); ctx.moveTo(x+12, y); ctx.lineTo(x+24, y+10); ctx.moveTo(x+12, y); ctx.lineTo(x+26, y);
+      ctx.moveTo(x+21, y-13); ctx.lineTo(x+25, y-10); ctx.lineTo(x+21, y-7); ctx.moveTo(x+21, y+7); ctx.lineTo(x+25, y+10); ctx.lineTo(x+21, y+13); });
+    txt('Balancer', LBP.x, LBP.y + 20, '600 13px Inter', '#5b21b6');
+    txt(RULES[S.algo].toLowerCase(), LBP.x, LBP.y + 52, '11.5px Inter', '#6a7d96');
+  }
+
+  S.servers.forEach(s => {
+    const y = serverY(s.i), big = s.kind === 'big', w = big ? 150 : 132, x = SL;
+    const hot = S.now - s.lastDrop < .6, idle = S.now - s.lastServe > 1 && !s.queue.length && !s.busy;
+    let fill = '#eafaf2', st = '#a7e3c4', ic = '#16a34a', tx = '#14532d', bar = '#22c55e', track = '#d5f2e2', sub = `busy ${Math.round(s.util*100)}%`;
+    if (!s.alive){ fill = '#f1f3f6'; st = '#cbd5e1'; ic = '#94a3b8'; tx = '#64748b'; bar = '#cbd5e1'; track = '#e2e8f0'; sub = s.detected ? '✖ down (skipped)' : '✖ crashed'; }
+    else if (hot){ fill = '#fff0f0'; st = '#fca5a5'; ic = '#dc2626'; tx = '#7f1d1d'; bar = '#ef4444'; track = '#fde0e0'; sub = 'overloaded!'; }
+    else if (idle){ fill = '#f6f8fb'; st = '#e2e8f0'; ic = '#94a3b8'; tx = '#475569'; bar = '#cbd5e1'; track = '#e8edf3'; sub = 'idle'; }
+    else if (s.util > .85){ fill = '#fff8e6'; st = '#fcd58a'; ic = '#d97706'; tx = '#78350f'; bar = '#f59e0b'; track = '#fdecc8'; }
+    rr(x, y-26, w, 52, 12, fill, st, 1.2);
+    rackIcon(x + 12, y, ic);
+    ctx.fillStyle = s.alive ? C(s.color) : '#cbd5e1'; ctx.beginPath(); ctx.arc(x + 44, y - 8, 3.5, 0, 7); ctx.fill();
+    txt((big ? 'Big server ' : 'Server ') + NAMES[s.i], x + 52, y - 8, '600 12.5px Inter', tx, 'left');
+    rr(x + 40, y + 3, w - 54, 5, 2.5, track); if (s.alive) rr(x + 40, y + 3, (w - 54)*Math.min(1, s.util), 5, 2.5, bar);
+    txt(sub, x + 40, y + 17, '10.5px Inter', tx, 'left');
+    if (hot){ const a = .55 + .45*Math.sin(S.now*10); ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(x + w - 2, y - 24, 9, 0, 7); ctx.fillStyle = '#ef4444'; ctx.fill();
+      txt('!', x + w - 2, y - 23.5, '800 12px Inter', '#ffffff'); ctx.globalAlpha = 1; }
+    const slot = w / s.qmax;
+    for (let k = 0; k < s.qmax; k++){ ctx.fillStyle = k < s.queue.length ? (s.queue.length > s.qmax*.7 ? '#ef4444' : s.queue.length > s.qmax*.35 ? '#f59e0b' : '#94a3b8') : '#eef2f7'; ctx.fillRect(x + k*slot + 1, y + 30, slot - 2, 3); }
+  });
+
+  for (const d of S.dots){
+    let x, y, a = 1;
+    if (d.fall){ x = d.x; y = d.y; a = Math.max(0, d.life); }
+    else { const t = Math.min(1, d.t); x = d.x0 + (d.x1-d.x0)*t; y = d.y0 + (d.y1-d.y0)*t; }
+    ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(x, y, d.r, 0, Math.PI*2); ctx.fillStyle = C(d.color); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+
+function drawChart(){
+  const g = cctx; g.clearRect(0,0,CW,CH); g.fillStyle = '#ffffff'; g.fillRect(0,0,CW,CH);
+  const sm = S.samples; if (sm.length < 2) return;
+  const maxY = 3500, n = Math.max(sm.length, 160);
+  const X = i => 30 + (CW-40)*i/(n-1), Y = v => CH-16 - (CH-26)*Math.min(v, maxY)/maxY;
+  g.strokeStyle = '#eef2f7'; g.fillStyle = '#94a3b8'; g.font = '10px Inter'; g.textAlign = 'right'; g.lineWidth = 1;
+  for (const v of [1000,2000,3000]){ g.beginPath(); g.moveTo(30, Y(v)); g.lineTo(CW-10, Y(v)); g.stroke(); g.fillText(v/1000+'k', 26, Y(v)+3); }
+  g.strokeStyle = '#cfd9e6'; (S.boundaries||[]).forEach(bi => { g.beginPath(); g.moveTo(X(bi), 6); g.lineTo(X(bi), CH-16); g.stroke(); });
+  const plot = (key, color, w) => { g.beginPath(); sm.forEach((s,i) => i ? g.lineTo(X(i), Y(s[key])) : g.moveTo(X(i), Y(s[key]))); g.strokeStyle = color; g.lineWidth = w; g.stroke(); };
+  g.beginPath(); g.moveTo(X(0), Y(0)); sm.forEach((s,i) => g.lineTo(X(i), Y(s.dropped))); g.lineTo(X(sm.length-1), Y(0)); g.closePath(); g.fillStyle = 'rgba(239,68,68,.18)'; g.fill();
+  plot('traffic', '#94a3b8', 2); plot('served', '#10b981', 2.5);
+}
+
+let last = performance.now();
+function frame(t){ const dt = Math.min(.05, (t-last)/1000); last = t; S.now += dt; tick(dt); draw(); requestAnimationFrame(frame); }
+go(0);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
