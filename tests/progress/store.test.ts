@@ -37,3 +37,18 @@ describe('progress store', () => {
     expect(isUnlocked('second', [first, second], p)).toBe(true)
   })
 })
+
+describe('unlockAll review switch', () => {
+  it('opens every lesson when the address has ?unlockAll', async () => {
+    const { isUnlocked: unlocked, emptyProgress: empty } = await import('../../src/progress/store')
+    const { LESSONS } = await import('../../src/lessons')
+    const later = LESSONS[LESSONS.length - 1]
+    expect(unlocked(later.id, LESSONS, empty())).toBe(false)
+    history.replaceState(null, '', '/?unlockAll')
+    try {
+      expect(unlocked(later.id, LESSONS, empty())).toBe(true)
+    } finally {
+      history.replaceState(null, '', '/')
+    }
+  })
+})

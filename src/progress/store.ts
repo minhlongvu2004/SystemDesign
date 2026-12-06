@@ -63,9 +63,15 @@ export function saveProgress(p: Progress, storage: Storage | undefined = default
   }
 }
 
+/** Review switch: adding ?unlockAll to the address opens every lesson (for the owner's play-throughs). */
+function unlockAll(): boolean {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).has('unlockAll')
+}
+
 export function isUnlocked(id: string, lessons: Lesson[], p: Progress): boolean {
   const me = lessons.find(l => l.id === id)
   if (!me) return false
+  if (unlockAll()) return true
   return lessons.filter(l => l.order < me.order).every(l => p.lessons[l.id]?.accepted)
 }
 
