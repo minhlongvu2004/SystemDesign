@@ -25,7 +25,7 @@ function watchCalls(w: World, id: NodeId): void {
     if (b && !h.counted && age > Math.min(b.slowS, spec.callTimeoutS ?? Infinity)) { h.counted = true; breakerFail(w, id, h) }
     if (spec.callTimeoutS != null && age > spec.callTimeoutS) {
       h.dead = true
-      recordDrop(w, w.pos[id], id) // the shopper sees an error
+      recordDrop(w, w.pos[id]) // the shopper sees an error (not a sign that this server is overloaded)
     }
   })
   if (!b) return
@@ -87,7 +87,7 @@ export const server: BlockBehavior = {
             let hold: Hold | undefined = b.hold
             const permit = guarded(spec) && b.client !== 'job' ? callPermit(w, id) : 'go'
             if (guarded(spec) && permit !== 'blocked') hold = { id, at: w.now, dead: false, trial: permit === 'trial' }
-            if (permit === 'blocked') recordDrop(w, w.pos[id], id, b.client) // the breaker is open: fail at once, don't wait
+            if (permit === 'blocked') recordDrop(w, w.pos[id], undefined, b.client) // the breaker is open: fail at once, don't wait
             else { sendRequest(w, id, next, spec.color ?? IN_COLOR, 0, total, b.client, b.write, b.tries, hold); s.lastServe = w.now }
           }
         }

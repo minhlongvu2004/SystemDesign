@@ -5,7 +5,7 @@ import { grade } from './fairness'
 import { checkOneCheapest, passingDesigns } from './cheapest'
 import { checkLessonShape } from './lesson-shape'
 
-type B = 'none' | 'quick' | 'tight' | 'cautious' | 'lenient'
+type B = 'none' | 'quick' | 'twitchy' | 'tight' | 'cautious' | 'lenient'
 const d = (breaker: B, blocks: number) => ({ breaker, blocks })
 const hintFor = (x: ReturnType<typeof d>) => {
   const r = grade(L, x)
@@ -26,6 +26,14 @@ describe('lesson 15: circuit breakers', () => {
       const h = hintFor(d('quick', blocks))
       expect(h.failedAt).toBe(1)
       expect(h.html).toContain('a little slower')
+    }
+  })
+
+  it('fails the twitchy breaker only on the blip: it passes everything else, so it looks cheapest', () => {
+    for (const blocks of [0, 1, 2, 4]) {
+      const h = hintFor(d('twitchy', blocks))
+      expect(h.failedAt).toBe(2)
+      expect(h.html).toContain('360')
     }
   })
 
@@ -50,6 +58,7 @@ describe('lesson 15: circuit breakers', () => {
       expect(grade(L, d('lenient', 4), seed).accepted).toBe(true)
       expect(grade(L, d('tight', 1), seed).accepted).toBe(false)
       expect(grade(L, d('quick', 4), seed).accepted).toBe(false)
+      expect(grade(L, d('twitchy', 4), seed).accepted).toBe(false)
       expect(grade(L, d('none', 4), seed).accepted).toBe(false)
       if (!grade(L, d('cautious', 2), seed).accepted) near++
     }

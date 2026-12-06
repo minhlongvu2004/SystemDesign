@@ -17,11 +17,12 @@ const BUDGET = 250
 /** slots the web server's own work (browsing) keeps busy, on top of the calls it is waiting on */
 const OWN_SLOTS = 50
 
-type BreakerKey = 'none' | 'quick' | 'tight' | 'cautious' | 'lenient'
+type BreakerKey = 'none' | 'quick' | 'twitchy' | 'tight' | 'cautious' | 'lenient'
 interface BreakerPick { label: string; slowS?: number; slowReq?: number }
 const BREAKERS: Record<BreakerKey, BreakerPick> = {
   none: { label: 'No breaker: keep waiting on every call' },
   quick: { label: 'Hair-trigger: slow after 0.6 s, open after 100 slow requests', slowS: 0.6, slowReq: 100 },
+  twitchy: { label: 'Twitchy: slow after 1 s, open after 100 slow requests', slowS: 1, slowReq: 100 },
   tight: { label: 'Tight: slow after 1 s, open after 1,000 slow requests', slowS: 1, slowReq: 1000 },
   cautious: { label: 'Cautious: slow after 1.6 s, open after 1,000 slow requests', slowS: 1.6, slowReq: 1000 },
   lenient: { label: 'Lenient: slow after 2.2 s, open after 1,000 slow requests', slowS: 2.2, slowReq: 1000 },
@@ -66,8 +67,8 @@ const hidden: TrafficCase[] = [
     events: [{ at: 0.1, kind: 'lag', node: 'pay', s: 0.4 }],
   },
   {
-    name: 'Payment blip', desc: '2,400 req/s; payments hang for half a second, then recover by themselves', need: 2400, at: steady(2400), dur: 11, from: 3,
-    events: [{ at: 3, kind: 'lag', node: 'pay', s: 1.5 }, { at: 3.5, kind: 'lag', node: 'pay', s: 0 }],
+    name: 'Payment blip', desc: '2,400 req/s; payments hang for 0.6 s, then recover by themselves', need: 2400, at: steady(2400), dur: 11, from: 3,
+    events: [{ at: 3, kind: 'lag', node: 'pay', s: 1.5 }, { at: 3.6, kind: 'lag', node: 'pay', s: 0 }],
   },
   {
     name: 'Payments go down at peak', desc: '3,000 req/s; the payment service hangs and stays hung', need: 3000, at: steady(3000), dur: 12, from: 2,
@@ -188,14 +189,14 @@ export const circuitBreakers: Lesson = {
       title: 'Too jumpy is a failure too',
       text: (
         <>
-          A breaker that opens too easily <b>causes</b> outages. Here a half-second blip makes 300 requests slow, and a hair-trigger breaker that opens after
+          A breaker that opens too easily <b>causes</b> outages. Here a 0.6 s blip makes about 360 requests slow, and a breaker that opens after
           100 slow ones trips. The payment service has already recovered, but payments are refused for the whole cooldown. Choose the limits so a blip passes
           and a real outage does not.
         </>
       ),
-      topology: shop({ pool: 2000, timeout: true, breaker: 'quick' }),
+      topology: shop({ pool: 2000, timeout: true, breaker: 'twitchy' }),
       traffic: 2400,
-      events: [{ at: 2, kind: 'lag', node: 'pay', s: 1.5 }, { at: 2.5, kind: 'lag', node: 'pay', s: 0 }],
+      events: [{ at: 2, kind: 'lag', node: 'pay', s: 1.5 }, { at: 2.6, kind: 'lag', node: 'pay', s: 0 }],
       replayLabel: 'Replay the blip',
     },
     {
@@ -227,7 +228,7 @@ export const circuitBreakers: Lesson = {
     start: { breaker: 'none', blocks: 0 },
     topology,
     isEmpty: () => false,
-    describe: d => `${BREAKERS[d.breaker as BreakerKey].label.split(':')[0]} breaker · ${fmt(slotsOf(d))} slots · $${designCost(parts, d)}/mo`,
+    describe: d => `${d.breaker === 'none' ? 'No' : BREAKERS[d.breaker as BreakerKey].label.split(':')[0]} breaker · ${fmt(slotsOf(d))} slots · $${designCost(parts, d)}/mo`,
     practice: { min: 500, max: 2500, step: 500, start: 1500, note: 'Your load-testing tool can’t make the payment service hang: only the hidden cases do.' },
     examples: [1000, 2000, 2500].map((v, i) => ({ name: `Example ${i + 1}`, desc: `${fmt(v)} req/s, payments healthy`, need: v, at: () => v, dur: 3, from: 1 })),
   },
@@ -249,7 +250,7 @@ export const circuitBreakers: Lesson = {
       if (failedAt === 2)
         return (
           <>
-            A half-second blip made about <b>300</b> requests slow. This breaker opens after {BREAKERS[b].slowReq ?? 'too few'} of them, so it tripped and
+            A 0.6 s blip made about <b>360</b> requests slow. This breaker opens after {BREAKERS[b].slowReq ?? 'too few'} of them, so it tripped and
             refused payments for the whole cooldown, though the payment service had already recovered.
           </>
         )
@@ -279,7 +280,7 @@ export const circuitBreakers: Lesson = {
       <>
         🔌 Peak <b>3,000 req/s</b>, <b>25%</b> of them pay · calls wait up to <b>{CALL_TIMEOUT_S} s</b> · the <b>Tight</b> breaker calls a call slow after{' '}
         <b>1 s</b> and opens after <b>1,000</b> slow requests · browsing keeps about <b>{OWN_SLOTS}</b> slots busy · you start with <b>{fmt(BASE_SLOTS)}</b> slots,
-        <b> +{BLOCK_SLOTS}</b> per <b>${BLOCK_PRICE}</b> block · a blip: <b>0.5 s</b> at <b>600</b> payments/s.
+        <b> +{BLOCK_SLOTS}</b> per <b>${BLOCK_PRICE}</b> block · a call normally takes <b>0.4 s</b> · a blip: <b>0.6 s</b> at <b>600</b> payments/s.
       </>
     ),
     rows: [
@@ -313,8 +314,12 @@ export const circuitBreakers: Lesson = {
         hint: () => 'Two blocks at $60 each.', note: 'The cheapest design that passes. Other breakers pass too, but need more slots ✓',
       },
       {
-        id: 'blip', label: 'Slow requests in a half-second blip', formula: '600 × 0.5', unit: 'requests', answer: 300, accept: v => v === 300,
-        hint: () => 'Payments per second times the length of the blip.', note: 'More than the Hair-trigger’s 100 ✗ (it opens); fewer than 1,000 ✓',
+        id: 'afternoon', label: 'How long a call takes on the slow afternoon', formula: '0.4 normal + 0.4 extra', unit: 's', answer: 0.8, accept: v => v >= 0.75 && v <= 0.85,
+        hint: () => 'The usual 0.4 s, plus the 0.4 s the payment service adds.', note: 'Over the Hair-trigger’s 0.6 s ✗: it calls every payment slow and opens. Under 1 s ✓',
+      },
+      {
+        id: 'blip', label: 'Slow requests in a 0.6 s blip', formula: '600 × 0.6', unit: 'requests', answer: 360, accept: v => v === 360,
+        hint: () => 'Payments per second times the length of the blip.', note: 'More than the Twitchy breaker’s 100 ✗ (it opens); fewer than 1,000 ✓',
       },
     ],
     plan: { breaker: 'tight', blocks: 2 },

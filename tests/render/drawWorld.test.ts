@@ -209,3 +209,26 @@ describe('drawWorld with retries', () => {
     expect(texts(ctx)).toContain('↻ 2 retrying')
   })
 })
+
+describe('drawWorld: circuit breaker', () => {
+  const lessonWorld = async (step: number, seconds: number) => {
+    const { circuitBreakers } = await import('../../src/lessons/circuit-breakers')
+    const st = circuitBreakers.learn[step]
+    const w = createWorld(st.topology, 1, st.events)
+    setTraffic(w, st.traffic)
+    for (let i = 0; i < 60 * seconds; i++) stepWorld(w)
+    return w
+  }
+  it('says the breaker is open, not that the web server is out of slots, while payments fail fast', async () => {
+    const ctx = ctx2d()
+    drawWorld(ctx, await lessonWorld(3, 5), { mood: 1, reducedMotion: true })
+    const t = texts(ctx)
+    expect(t).toContain('⚡ breaker open')
+    expect(t).not.toContain('out of slots!')
+  })
+  it('says out of slots when a full pool really turns requests away', async () => {
+    const ctx = ctx2d()
+    drawWorld(ctx, await lessonWorld(1, 6), { mood: 2, reducedMotion: true })
+    expect(texts(ctx)).toContain('out of slots!')
+  })
+})
