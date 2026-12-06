@@ -4,28 +4,32 @@ import { designCost } from './designs'
 import { burst, fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 250
+const BUDGET = 400
 const SHARD_CAP = 1000
+const BIG_SHARD_CAP = 1500
 const EXTRA_PRICE = 120
+const BIG_PRICE = 150
 
-type Key = 'id' | 'country' | 'date'
-const KEYS: Record<Key, string> = { id: 'Customer ID (shuffled)', country: 'Country', date: 'Order date' }
+type Key = 'id' | 'country' | 'date' | 'surname'
+const KEYS: Record<Key, string> = { id: 'Customer ID (shuffled)', country: 'Country', date: 'Order date', surname: 'Surname initial' }
 
 /** The share of requests each shard owns, for a shard key and a number of shards. */
 export function shares(key: Key, n: number): number[] {
   if (n <= 1) return [1]
   if (key === 'id') return Array.from({ length: n }, () => 1 / n)
+  if (key === 'surname') return ({ 2: [0.6, 0.4], 3: [0.5, 0.3, 0.2], 4: [0.34, 0.26, 0.22, 0.18] } as Record<number, number[]>)[n]
   if (key === 'country') return ({ 2: [0.62, 0.38], 3: [0.52, 0.27, 0.21], 4: [0.46, 0.22, 0.18, 0.14] } as Record<number, number[]>)[n]
   return [0.88, ...Array.from({ length: n - 1 }, () => 0.12 / (n - 1))]
 }
 
 const parts: PartDef[] = [
   { type: 'count', id: 'extra', icon: '🛢', label: 'Extra shard', spec: `$${EXTRA_PRICE}/mo · another database, ~${fmt(SHARD_CAP)} req/s`, price: EXTRA_PRICE, max: 3 },
+  { type: 'toggle', id: 'bigShards', icon: '🗄', label: 'Bigger databases', spec: `+$${BIG_PRICE}/mo · every shard handles ~${fmt(BIG_SHARD_CAP)} req/s`, price: BIG_PRICE },
   { type: 'choice', id: 'key', label: 'Split the data by', options: (Object.keys(KEYS) as Key[]).map(value => ({ value, label: KEYS[value] })) },
 ]
 
 /** Shoppers → web server → one database, or a router that sends each request to the shard that owns its data. */
-function shop(n: number, key: Key = 'id'): Topology {
+function shop(n: number, key: Key = 'id', cap = SHARD_CAP): Topology {
   const ids = Array.from({ length: n }, (_, i) => `s${i}`)
   const web: NodeSpec = { id: 'web', kind: 'server', col: 1, label: 'Web server', capacity: 8000, color: '#3b82f6', to: [n > 1 ? 'router' : 's0'] }
   return {
@@ -34,12 +38,13 @@ function shop(n: number, key: Key = 'id'): Topology {
       { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'] },
       web,
       ...(n > 1 ? [{ id: 'router', kind: 'balancer' as const, col: 2, label: 'Router', rule: 'key' as const, shares: shares(key, n), to: ids }] : []),
-      ...ids.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: n > 1 ? `Shard ${i + 1}` : 'Orders DB', capacity: SHARD_CAP, color: '#8b5cf6' })),
+      ...ids.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: n > 1 ? `Shard ${i + 1}` : 'Orders DB', capacity: cap, color: '#8b5cf6' })),
     ],
   }
 }
 const count = (d: Design) => 1 + Number(d.extra)
-const topology = (d: Design) => shop(count(d), d.key as Key)
+const capOf = (d: Design) => (d.bigShards ? BIG_SHARD_CAP : SHARD_CAP)
+const topology = (d: Design) => shop(count(d), d.key as Key, capOf(d))
 
 const ramp = (v: number) => (t: number) => Math.min(v, v * t)
 const hidden: TrafficCase[] = [
@@ -164,12 +169,13 @@ export const sharding: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { extra: 0, key: 'country' },
+    start: { extra: 0, key: 'country', bigShards: false },
     topology,
     isEmpty: () => false,
     describe: d => {
       const n = count(d)
-      return n === 1 ? `one database · $0/mo` : `${n} shards by ${KEYS[d.key as Key].toLowerCase()} · $${designCost(parts, d)}/mo`
+      const big = d.bigShards ? ' on bigger databases' : ''
+      return n === 1 ? `one database${big} · $${designCost(parts, d)}/mo` : `${n} shards by ${KEYS[d.key as Key].toLowerCase()}${big} · $${designCost(parts, d)}/mo`
     },
     practice: { min: 100, max: 500, step: 100, start: 300, note: 'Your load-testing tool only goes up to 500 orders/s.' },
     examples: steadyExamples([200, 300, 500]),
@@ -179,12 +185,13 @@ export const sharding: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 10,
+    best: { extra: 2, key: 'id', bigShards: false },
     hint: (d, failedAt) => {
-      const c = hidden[failedAt], n = count(d), key = d.key as Key
+      const c = hidden[failedAt], n = count(d), key = d.key as Key, cap = capOf(d)
       if (n === 1)
         return (
           <>
-            Every order went to one database, which handles about <b>{fmt(SHARD_CAP)} orders/s</b>. This case sends <b>{fmt(c.need)}</b>.
+            Every order went to one database, which handles about <b>{fmt(cap)} orders/s</b>. This case sends <b>{fmt(c.need)}</b>.
           </>
         )
       const top = Math.max(...shares(key, n)), busiest = fmt(c.need * top)
@@ -200,9 +207,16 @@ export const sharding: Lesson = {
             Every new order has today’s date, so one shard got about <b>{busiest} orders/s</b>. The others only hold old orders.
           </>
         )
+      if (key === 'surname')
+        return (
+          <>
+            Surnames don’t start with each letter equally often, so the busiest shard got about <b>{busiest} orders/s</b>. A shard handles about{' '}
+            {fmt(cap)}.
+          </>
+        )
       return (
         <>
-          The orders spread evenly, but the busiest shard still got about <b>{busiest} orders/s</b>. A shard handles about {fmt(SHARD_CAP)}.
+          The orders spread evenly, but the busiest shard still got about <b>{busiest} orders/s</b>. A shard handles about {fmt(cap)}.
         </>
       )
     },
@@ -212,7 +226,7 @@ export const sharding: Lesson = {
     intro: <>Pick a key that spreads orders evenly, then work out how many shards that even split needs.</>,
     scenario: (
       <>
-        🛢 Long peak <b>2,400 orders/s</b> · a shard handles <b>{fmt(SHARD_CAP)}</b> · extra shards <b>${EXTRA_PRICE}</b> each · split by
+        🛢 Long peak <b>2,400 orders/s</b> · a shard handles <b>{fmt(SHARD_CAP)}</b> · extra shards <b>${EXTRA_PRICE}</b> each · or upgrade every database to <b>{fmt(BIG_SHARD_CAP)}</b> for <b>${BIG_PRICE}</b> · split by
         country, the biggest of 3 shards gets <b>52%</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
@@ -230,11 +244,15 @@ export const sharding: Lesson = {
         hint: () => '52% of the orders land on the home-country shard.', note: 'Over 1,000 ✗ (a hot shard)',
       },
       {
+        id: 'bigger', label: 'Cost of 2 even shards on bigger databases', formula: '1 extra shard × $120 + $150 upgrade', unit: '$', answer: 270, accept: v => v === 270,
+        hint: () => '2,400 ÷ 2 = 1,200 fits in 1,500. That’s one extra shard ($120) plus the upgrade ($150).', note: 'More than 3 plain shards: upgrading costs more than adding a shard ✗',
+      },
+      {
         id: 'cost', label: 'Monthly cost', formula: '2 extra shards × $120', unit: '$', answer: 240, accept: v => v === 240,
-        hint: () => 'You already have one database; you pay for two more.', note: 'Within the $250 budget ✓',
+        hint: () => 'You already have one database; you pay for two more.', note: 'The cheapest design that passes. Other designs pass too, but cost more ✓',
       },
     ],
-    plan: { extra: 2, key: 'id' },
+    plan: { extra: 2, key: 'id', bigShards: false },
     planText: '3 shards split by customer ID, $240/mo.',
   },
 
