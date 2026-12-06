@@ -93,7 +93,8 @@ function drawBalancer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): voi
 
 function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reducedMotion: boolean): void {
   const s = w.nodes[n.id] as ServerState, p = w.pos[n.id]
-  const x = p.x - EDGE.server, y = p.y, wd = serverWidth(s)
+  ctx.font = '600 12.5px Inter'
+  const x = p.x - EDGE.server, y = p.y, wd = Math.max(serverWidth(s), Math.ceil(ctx.measureText(n.label).width) + 66)
   const hot = w.now - s.lastDrop < 0.6
   const idle = w.now - s.lastServe > 1 && !s.queue.length && !s.busy
   let st: (typeof SERVER_STATE)[keyof typeof SERVER_STATE] = SERVER_STATE.healthy
