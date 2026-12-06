@@ -4,29 +4,35 @@ import { designCost } from './designs'
 import { burst, fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
-const BUDGET = 450
+const BUDGET = 600
 const PRIMARY = { normal: 1000, big: 2000 }
 const REPLICA_CAP = 800
+const LARGE_CAP = 1600
 const WRITES = 0.1
 
 const parts: PartDef[] = [
   { type: 'count', id: 'replicas', icon: '🛢', label: 'Read replica', spec: `$150/mo · ~${REPLICA_CAP} reads/s`, price: 150, max: 4 },
+  { type: 'count', id: 'largeReplicas', icon: '🛢', label: 'Large read replica', spec: `$280/mo · ~${LARGE_CAP} reads/s`, price: 280, max: 4 },
   { type: 'toggle', id: 'bigPrimary', icon: '🗄', label: 'Bigger primary database', spec: '+$400/mo · 2,000 req/s instead of 1,000', price: 400 },
 ]
 
 /** Shoppers → web server → writes to the primary; reads to replicas behind a read balancer (or the primary if there are none). */
-function shop(replicas: number, o: { big?: boolean; writeShare?: number } = {}): Topology {
-  const ids = Array.from({ length: replicas }, (_, i) => `r${i}`)
+function shop(replicaList: number | number[], o: { big?: boolean; writeShare?: number } = {}): Topology {
+  const caps = typeof replicaList === 'number' ? Array<number>(replicaList).fill(REPLICA_CAP) : replicaList
+  const replicas = caps.length
+  const ids = caps.map((_, i) => `r${i}`)
   const nodes: NodeSpec[] = [
     { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'], writeShare: o.writeShare ?? WRITES },
     { id: 'web', kind: 'server', col: 1, label: 'Web server', capacity: 6000, color: '#3b82f6', to: replicas ? ['lb'] : ['db'], writeTo: 'db' },
     ...(replicas ? [{ id: 'lb', kind: 'balancer' as const, col: 2, label: 'Read balancer', rule: 'least' as const, to: ids }] : []),
     { id: 'db', kind: 'database', col: 3, label: o.big ? 'Big primary' : 'Primary DB', capacity: o.big ? PRIMARY.big : PRIMARY.normal, color: '#8b5cf6' },
-    ...ids.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: `Replica ${i + 1}`, capacity: REPLICA_CAP, color: '#a78bfa' })),
+    ...ids.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: `${caps[i] > REPLICA_CAP ? 'Large replica' : 'Replica'} ${i + 1}`, capacity: caps[i], color: '#a78bfa' })),
   ]
   return { colX: [70, 230, 430, 640], nodes }
 }
-const topology = (d: Design) => shop(Number(d.replicas), { big: d.bigPrimary === true })
+/** Large replicas first. */
+const replicaCaps = (d: Design) => [...Array(Number(d.largeReplicas ?? 0)).fill(LARGE_CAP), ...Array(Number(d.replicas)).fill(REPLICA_CAP)] as number[]
+const topology = (d: Design) => shop(replicaCaps(d), { big: d.bigPrimary === true })
 
 const ramp = (v: number) => (t: number) => Math.min(v, v * t)
 const hidden: TrafficCase[] = [
@@ -152,12 +158,14 @@ export const readReplicas: Lesson = {
     ),
     budget: BUDGET,
     parts,
-    start: { replicas: 0, bigPrimary: false },
+    group: { parts: ['replicas', 'largeReplicas'], max: 4 },
+    start: { replicas: 0, largeReplicas: 0, bigPrimary: false },
     topology,
     isEmpty: () => false,
     describe: d => {
-      const n = Number(d.replicas)
-      return `${d.bigPrimary ? 'big primary' : 'primary'} + ${n} replica${n === 1 ? '' : 's'} · $${designCost(parts, d)}/mo`
+      const m = Number(d.replicas), l = Number(d.largeReplicas ?? 0)
+      const counts = [m ? `${m} replica${m === 1 ? '' : 's'}` : '', l ? `${l} large replica${l === 1 ? '' : 's'}` : ''].filter(Boolean).join(' + ') || '0 replicas'
+      return `${d.bigPrimary ? 'big primary' : 'primary'} + ${counts} · $${designCost(parts, d)}/mo`
     },
     practice: { min: 100, max: 500, step: 100, start: 300, note: 'Your load-testing tool only goes up to 500 req/s.' },
     examples: steadyExamples([200, 300, 500]),
@@ -167,8 +175,9 @@ export const readReplicas: Lesson = {
     cases: hidden,
     maxFailPct: 0.02,
     seed: 9,
+    best: { replicas: 1, largeReplicas: 1, bigPrimary: false },
     hint: (d, failedAt) => {
-      const c = hidden[failedAt], n = Number(d.replicas), ws = c.writeShare ?? WRITES
+      const c = hidden[failedAt], caps = replicaCaps(d), n = caps.length, ws = c.writeShare ?? WRITES
       const primary = d.bigPrimary ? PRIMARY.big : PRIMARY.normal
       if (!n)
         return (
@@ -187,7 +196,7 @@ export const readReplicas: Lesson = {
       return (
         <>
           About <b>{fmt(reads)} reads per second</b> went to your {n} replica{n === 1 ? '' : 's'}, which handle about{' '}
-          <b>{fmt(n * REPLICA_CAP)}</b> together.
+          <b>{fmt(caps.reduce((a, x) => a + x, 0))}</b> together.
         </>
       )
     },
@@ -198,7 +207,7 @@ export const readReplicas: Lesson = {
     scenario: (
       <>
         🛢 Peak <b>2,310 req/s</b> with bursts · <b>10%</b> writes · checkout rush <b>1,500 req/s</b> with <b>40%</b> writes · primary{' '}
-        <b>1,000 req/s</b> · a replica handles <b>{REPLICA_CAP} reads/s</b> for <b>$150</b> · budget <b>${BUDGET}/mo</b>.
+        <b>1,000 req/s</b> · a replica handles <b>{REPLICA_CAP} reads/s</b> for <b>$150</b>, a large one <b>{fmt(LARGE_CAP)} for $280</b> · at most <b>4</b> of either · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -207,8 +216,12 @@ export const readReplicas: Lesson = {
         hint: () => '90% of requests are reads.',
       },
       {
-        id: 'replicas', label: 'Replicas needed', formula: '2,079 ÷ 800, rounded up', unit: 'replicas', answer: 3, accept: v => v === 3,
-        hint: v => (v === 2 ? <>2,079 ÷ 800 ≈ 2.6. Two replicas only cover 1,600. Round <b>up</b>.</> : '2,079 ÷ 800 ≈ 2.6, then round up.'),
+        id: 'perK', label: 'Large replica: price per 1,000 reads/s', formula: '$280 ÷ 1.6', unit: '$', answer: 175, accept: v => v >= 174 && v <= 176,
+        hint: () => 'It handles 1,600 reads/s for $280. Divide by 1.6.', note: 'The normal replica is $150 ÷ 0.8 = $187.50 per 1,000: the large one is the better deal ✓',
+      },
+      {
+        id: 'left', label: 'Reads still uncovered after one large replica', formula: '2,079 − 1,600', unit: 'req/s', answer: 479, accept: v => v === 479,
+        hint: () => 'The large replica takes 1,600 of the 2,079 reads.',
       },
       {
         id: 'peakWrites', label: 'Writes at peak', formula: '2,310 × 0.1', unit: 'req/s', answer: 231, accept: v => v === 231,
@@ -219,12 +232,12 @@ export const readReplicas: Lesson = {
         hint: () => '40% of 1,500.', note: 'Under the primary’s 1,000 ✓',
       },
       {
-        id: 'cost', label: 'Monthly cost', formula: '3 × $150', unit: '$', answer: 450, accept: v => v === 450,
-        hint: () => 'Three replicas at $150 each.', note: 'Exactly the budget ✓',
+        id: 'cost', label: 'Monthly cost', formula: '1 large ($280) + 1 normal ($150)', unit: '$', answer: 430, accept: v => v === 430,
+        hint: () => 'One large replica for the bulk of the reads, and one normal replica for the 479 left over.', note: 'The cheapest design that passes. Three normal replicas pass too, for $450 ✓',
       },
     ],
-    plan: { replicas: 3, bigPrimary: false },
-    planText: '3 read replicas, $450/mo.',
+    plan: { replicas: 1, largeReplicas: 1, bigPrimary: false },
+    planText: '1 large read replica + 1 normal one (2,400 reads/s together), $430/mo.',
   },
 
   quiz: [
