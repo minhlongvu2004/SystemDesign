@@ -11,7 +11,7 @@ const MAX_WAIT = 5
 const NAMES = 'ABCD'
 const QUEUES = {
   queueS: { name: 'Small queue', orders: 2000, price: 30 },
-  queueT: { name: 'Medium queue', orders: 3500, price: 40 },
+  queueT: { name: 'Medium queue', orders: 3000, price: 40 },
   queueM: { name: 'Medium+ queue', orders: 6000, price: 50 },
   queueL: { name: 'Large queue', orders: 10000, price: 60 },
   queueX: { name: 'Huge queue', orders: 50000, price: 100 },
@@ -232,7 +232,7 @@ export const messageQueues: Lesson = {
     scenario: (
       <>
         📦 Normal: <b>1,000 orders/s</b> · rush: <b>2,500 orders/s for 3 s</b>, then a second wave of <b>2,200 for 4 s</b> · a worker finishes <b>600 orders/s</b> · queues hold{' '}
-        <b>2,000</b>, <b>3,500</b>, <b>6,000</b>, <b>10,000</b> or <b>50,000</b> orders · max wait <b>{MAX_WAIT} s</b> · budget <b>${BUDGET}/mo</b>.
+        <b>2,000</b>, <b>3,000</b>, <b>6,000</b>, <b>10,000</b> or <b>50,000</b> orders · max wait <b>{MAX_WAIT} s</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -250,7 +250,7 @@ export const messageQueues: Lesson = {
       },
       {
         id: 'size', label: 'Smallest queue that holds it', formula: 'first size ≥ the biggest backlog', unit: 'orders', answer: 6000, accept: v => v === 6000,
-        hint: v => (v === 3500 ? '3,500 is just short of 4,000.' : v > 6000 ? 'That holds it, but it’s more queue than you need.' : 'Which of 2,000 / 3,500 / 6,000 / 10,000 / 50,000 is the first one at or above 4,000?'),
+        hint: v => (v === 3000 ? '3,000 is short of 3,900 and of 4,000.' : v > 6000 ? 'That holds it, but it’s more queue than you need.' : 'Which of 2,000 / 3,000 / 6,000 / 10,000 / 50,000 is the first one at or above 4,000?'),
         note: 'The medium+ queue ✓',
       },
       {

@@ -34,8 +34,8 @@ describe('lesson 7: message queues', () => {
       expect(grade(L, d(1, 'queueL'), seed).accepted).toBe(false)
       if (!grade(L, d(2, 'queueT'), seed).accepted) tooSmall++
     }
-    // the 3,500-order queue is just short of the 4,000 backlog: it fails nearly always, and always at the real seed
-    expect(tooSmall).toBeGreaterThanOrEqual(10)
+    // the 3,000-order queue is short of the 3,900 and 4,000 backlogs: it fails nearly always, and always at the real seed
+    expect(tooSmall).toBeGreaterThanOrEqual(11)
     expect(grade(L, d(2, 'queueT')).accepted).toBe(false)
   })
 })
