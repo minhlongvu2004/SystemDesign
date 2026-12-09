@@ -27,7 +27,7 @@ describe('tail latency', () => {
     expect(r.results[1].failPct).toBeLessThan(0.02)
     expect(r.results[1].ms!).toBeLessThan(200)
     expect(r.results[1].p95!).toBeGreaterThan(400)
-    expect(hintFor(d(4, 0, false))).toContain('1 request in 4')
+    expect(hintFor(d(4, 0, false))).toContain('25%')
   })
   it('fails ejection without a spare', () => expect(hintFor(d(3, 0, true))).toContain('ejected Server A'))
   it('fails servers that run too close to full', () => expect(hintFor(d(0, 5, true))).toContain('queue'))

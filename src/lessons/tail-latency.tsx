@@ -193,7 +193,7 @@ export const tailLatency: Lesson = {
     seed: 20,
     best: { big: 0, small: 7, eject: true },
     hint: (d, failedAt, r) => {
-      const cs = capsOf(d), total = cs.reduce((a, b) => a + b, 0), n = cs.length
+      const cs = capsOf(d), total = cs.reduce((a, b) => a + b, 0)
       if (failedAt === 0)
         return (
           <>
@@ -204,7 +204,7 @@ export const tailLatency: Lesson = {
       if (!d.eject)
         return (
           <>
-            Server A kept getting about 1 request in {n}, and each took 0.4 s longer. That’s more than the 5% the p95 ignores, so the p95 rose to about{' '}
+            Server A kept getting about {Math.round((cs[0] / total) * 100)}% of requests, and each took 0.4 s longer. That’s more than the 5% the p95 ignores, so the p95 rose to about{' '}
             <b>{fmt(r.p95 ?? 0)} ms</b>.
           </>
         )

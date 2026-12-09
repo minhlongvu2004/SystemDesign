@@ -16,19 +16,19 @@ const NAMES = 'ABCDEFGHIJ'
 
 const parts: PartDef[] = [
   { type: 'count', id: 'browse', icon: '🖥', label: 'Server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s · browsing (or everything, if shared)`, price: PRICE, max: 8 },
-  { type: 'count', id: 'checkout', icon: '💳', label: 'Checkout-only server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s · only works if checkouts get their own servers`, price: PRICE, max: 3 },
+  { type: 'count', id: 'checkout', icon: '💳', label: 'Checkout-only server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s · only used with a bulkhead (billed either way)`, price: PRICE, max: 3 },
   { type: 'choice', id: 'split', label: 'Who serves checkouts', options: [{ value: 'shared', label: 'Any server: one shared group' }, { value: 'bulkhead', label: 'Checkout-only servers (a bulkhead)' }] },
 ]
 
 interface Shape { browse: number; checkout: number; split: boolean }
 
 /** Shoppers → gateway → one shared group, or (bulkhead) browsing and checkouts each to their own group. Checkouts are the writes. */
-function shop(o: Shape): Topology {
+function shop(o: Shape, checkoutShare = CHECKOUTS / NORMAL): Topology {
   const b = Array.from({ length: o.browse }, (_, i) => `b${i}`)
   const c = Array.from({ length: o.split ? o.checkout : 0 }, (_, i) => `c${i}`)
   const server = (id: string, i: number, label: string): NodeSpec => ({ id, kind: 'server', col: 3, label, capacity: CAP, color: SERVER_COLORS[i % SERVER_COLORS.length] })
   const nodes: NodeSpec[] = [
-    { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['gw'], writeShare: CHECKOUTS / NORMAL },
+    { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['gw'], writeShare: checkoutShare },
     o.split
       ? { id: 'gw', kind: 'server', col: 1, label: 'Gateway', capacity: 20000, color: '#64748b', to: ['lb'], writeTo: 'lb2' }
       : { id: 'gw', kind: 'server', col: 1, label: 'Gateway', capacity: 20000, color: '#64748b', to: ['lb'] },
@@ -54,7 +54,7 @@ const hidden: TrafficCase[] = [
 
 const examples: TrafficCase[] = [
   { name: 'Example 1', desc: '1,000 req/s', need: 1000, at: () => 1000, dur: 3, from: 1 },
-  { name: 'Example 2', desc: '3,000 req/s of browsing, 100 checkouts (a small spike)', need: 3000, at: () => 3000, dur: 5, from: 1.5, writeShare: 100 / 3000, maxFailPct: 1 },
+  { name: 'Example 2', desc: '3,000 req/s, 100 of them checkouts (a small spike)', need: 3000, at: () => 3000, dur: 5, from: 1.5, writeShare: 100 / 3000, maxFailPct: 1 },
 ]
 
 export const bulkheads: Lesson = {
@@ -83,7 +83,7 @@ export const bulkheads: Lesson = {
     ),
     brokenText: (
       <>
-        💥 <b>The lookers sank the buyers.</b> Every server drowned in browsing, so checkouts failed just as often as page views. You lost sales to
+        💥 <b>The lookers sank the buyers.</b> Every server drowned in browsing, so checkouts failed too, along with page views. You lost sales to
         people who weren’t even buying.
         <br />
         <br />
@@ -100,7 +100,7 @@ export const bulkheads: Lesson = {
       title: 'One shared group',
       text: (
         <>
-          A gateway passes every request to one group of servers. Most are people <b>browsing</b>; one in ten is a <b>checkout</b>. Sharing is
+          A gateway passes every request to one group of servers. Most are people <b>browsing</b>; about one in twelve is a <b>checkout</b>. Sharing is
           efficient: any spare room goes to whoever needs it.
         </>
       ),
@@ -115,7 +115,7 @@ export const bulkheads: Lesson = {
           view. The flood came from browsing, but it sank checkouts too.
         </>
       ),
-      topology: shop({ browse: 6, checkout: 0, split: false }),
+      topology: shop({ browse: 6, checkout: 0, split: false }, CHECKOUTS / SPIKE),
       traffic: SPIKE,
     },
     {
@@ -123,7 +123,7 @@ export const bulkheads: Lesson = {
       text: (
         <>
           A ship’s hull is split by walls called <b>bulkheads</b>, so one leak floods one compartment. Do the same: the gateway sends checkouts to
-          their <b>own servers</b>, and browsing to the rest. Nothing browsing does can use up a checkout server.
+          their <b>own servers</b>, and browsing to the rest. Nothing browsing does can use up a checkout server, as long as the groups don’t share anything else, like a database.
         </>
       ),
       topology: shop({ browse: 5, checkout: 1, split: true }),
@@ -137,7 +137,7 @@ export const bulkheads: Lesson = {
           You protected what matters most, without buying servers for the whole spike.
         </>
       ),
-      topology: shop({ browse: 5, checkout: 1, split: true }),
+      topology: shop({ browse: 5, checkout: 1, split: true }, CHECKOUTS / SPIKE),
       traffic: SPIKE,
     },
     {
@@ -159,7 +159,7 @@ export const bulkheads: Lesson = {
           for each service it calls, so one hung service (as in Circuit Breakers) can only use up its own pool.
         </>
       ),
-      topology: shop({ browse: 4, checkout: 1, split: true }),
+      topology: shop({ browse: 4, checkout: 1, split: true }, CHECKOUTS / SPIKE),
       traffic: SPIKE,
     },
   ],
@@ -203,7 +203,7 @@ export const bulkheads: Lesson = {
       if (!o.split)
         return (
           <>
-            One shared group drowned in browsing, and turned checkouts away just as often: about <b>{((r.writeFailPct ?? 0) * 100).toFixed(0)}%</b> of
+            One shared group drowned in browsing, and turned checkouts away too: about <b>{((r.writeFailPct ?? 0) * 100).toFixed(0)}%</b> of
             them failed. Buying enough servers for the whole spike would cost about ${fmt((SPIKE / CAP) * PRICE)}.
           </>
         )
@@ -221,8 +221,8 @@ export const bulkheads: Lesson = {
     ),
     rows: [
       {
-        id: 'shared', label: 'Shared servers to carry the whole spike', formula: '9,000 ÷ 1,000', unit: 'servers', answer: 9, accept: v => v === 9,
-        hint: () => 'Every request in the spike lands on the shared group.', note: '$900: over budget ✗',
+        id: 'shared', label: 'Shared servers to carry the whole spike', formula: '9,000 ÷ 1,000 (at the very least)', unit: 'servers', answer: 9, accept: v => v === 9,
+        hint: () => 'Every request in the spike lands on the shared group.', note: '$900 or more: over budget ✗',
       },
       {
         id: 'checkout', label: 'Checkout servers', formula: '300 ÷ 1,000, rounded up', unit: 'servers', answer: 1, accept: v => v === 1,
@@ -285,7 +285,7 @@ export const bulkheads: Lesson = {
     },
     {
       tag: '+ inside a server',
-      q: <>A web server calls a <b>payment</b> service and a <b>reviews</b> service from one pool of 500 workers. Reviews hangs. With a bulkhead of 400 + 100 workers, what happens?</>,
+      q: <>A web server calls a <b>payment</b> service and a <b>reviews</b> service from one pool of 500 workers. Reviews hangs. With a bulkhead of 400 workers for payments and 100 for reviews, what happens?</>,
       options: [
         { text: 'All 500 workers end up stuck on reviews', why: 'That’s without a bulkhead.' },
         { text: 'At most 100 workers get stuck on reviews; payments keep their 400', correct: true, why: 'Each service can only use up its own pool.' },
