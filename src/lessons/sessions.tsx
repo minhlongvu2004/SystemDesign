@@ -86,7 +86,7 @@ export const sessions: Lesson = {
     brokenText: (
       <>
         💥 <b>Server A crashed, and its sessions went with it.</b> A third of your shoppers were logged out mid-checkout with empty carts. The other
-        two servers are fine, but they have never heard of those shoppers.
+        two servers are fine, but they have no record of those shoppers, so here their requests count as failed.
         <br />
         <br />
         What if no server held anything a shopper couldn’t afford to lose?
@@ -114,8 +114,8 @@ export const sessions: Lesson = {
       title: 'A crash takes carts with it',
       text: (
         <>
-          Server A crashes. Its shoppers aren’t just slowed down: their logins and carts are <b>gone</b>, and they have to start over. Here every
-          request from them counts as failed. Adding servers doesn’t help: whichever one dies, its shoppers lose everything.
+          Server A crashes. Its shoppers aren’t just slowed down: their logins and carts are <b>gone</b>, and they have to start over. (In real life they’d land on another
+          server, logged out; here we count their requests as failed.) More servers only shrink the share: whichever one dies, its shoppers still lose everything.
         </>
       ),
       topology: shop(caps(3), 0),
@@ -154,8 +154,8 @@ export const sessions: Lesson = {
       title: 'A standby store',
       text: (
         <>
-          With a <b>standby store</b> kept up to date, the servers switch to it when the main one dies. Real session stores copy every change to the
-          standby as it happens, so nobody gets logged out.
+          With a <b>standby store</b> that gets a copy of every change within a split second, the servers switch to it once the main one is noticed
+          dead. A few requests fail during the switch, and at worst a shopper loses their very last click, not their whole cart.
         </>
       ),
       topology: shop(caps(3), 2),
@@ -168,8 +168,8 @@ export const sessions: Lesson = {
       text: (
         <>
           Keep servers <b>stateless</b>: put sessions in a shared store with a standby, and any server can die or be added at any time. Another
-          option is a <b>signed cookie</b> that the shopper’s browser carries. It needs no store, but it must stay small, and you can’t log someone
-          out until it expires.
+          option is a <b>signed cookie</b> that the shopper’s browser carries. It needs no store, but it must stay small, anyone can read what’s in it
+          (signed isn’t secret), and logging someone out early needs extra work, because a copied cookie keeps working until it expires.
         </>
       ),
       topology: shop(caps(4), 2),
@@ -224,6 +224,7 @@ export const sessions: Lesson = {
             After Server A crashed, the servers left handle about <b>{fmt(total - cs[0])} req/s</b>. This case sends up to <b>{fmt(c.need)}</b>.
           </>
         )
+      if (st >= 2) return <>The session store crashed at peak, and too many requests failed while the servers switched to the standby.</>
       return (
         <>
           Every request reads its session from the store, and the store had <b>no standby</b>. When it crashed, no server could find anyone’s session.
@@ -309,7 +310,7 @@ export const sessions: Lesson = {
     },
     {
       tag: '+ the store dies',
-      q: <>Same setup, but now the <b>session store</b> crashes and there’s no standby. What happens?</>,
+      q: <><b>4 stateless servers</b> and one session store, <b>no standby</b>. The store crashes. What happens?</>,
       options: [
         { text: 'Only a quarter of shoppers are affected', why: 'Every request reads its session from the one store, so everyone is affected.' },
         { text: 'Nothing: the servers remember the sessions', why: 'Stateless servers keep nothing between requests. That was the point.' },
@@ -319,7 +320,7 @@ export const sessions: Lesson = {
     },
     {
       tag: '+ sizing',
-      q: <>Peak <b>3,300 req/s</b>, small servers handle <b>1,000</b> each, and one server may crash. How many stateless servers?</>,
+      q: <>Peak <b>3,300 req/s</b>, small servers handle <b>1,000</b> each, and one server may crash. What’s the <b>fewest</b> stateless servers that works?</>,
       options: [
         { text: '3', why: '3,000 doesn’t even cover the peak.' },
         { text: '4', why: '4 covers the peak, but after one crash only 3,000 is left.' },
