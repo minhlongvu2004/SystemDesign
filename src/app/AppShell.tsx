@@ -1,12 +1,17 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
-const DrawerContext = createContext<{ toggle(): void; open: boolean }>({ toggle() {}, open: false })
+interface Drawer {
+  open: boolean
+  toggle(): void
+  menuRef?: RefObject<HTMLButtonElement | null>
+}
+const DrawerContext = createContext<Drawer>({ toggle() {}, open: false })
 
 /** The menu button pages put in their top bar; it only shows when the sidebar has folded into a drawer. */
 export function MenuButton() {
   const d = useContext(DrawerContext)
   return (
-    <button className="menu-btn" aria-label="Lessons menu" aria-expanded={d.open} aria-controls="sidebar" onClick={d.toggle}>
+    <button ref={d.menuRef} className="menu-btn" aria-label="Lessons menu" aria-expanded={d.open} aria-controls="sidebar" onClick={d.toggle}>
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
     </button>
   )
@@ -28,7 +33,15 @@ export function AppShell({ sidebar, children, drawerBelow, navKey }: Props) {
     setLastKey(navKey)
     setOpen(false)
   }
+  const sideRef = useRef<HTMLElement>(null)
+  const menuRef = useRef<HTMLButtonElement>(null)
+  const wasOpen = useRef(false)
+
   useEffect(() => {
+    // focus follows the drawer: into it when it opens, back to the menu button when it closes
+    if (open) sideRef.current?.querySelector<HTMLElement>('a, button')?.focus()
+    else if (wasOpen.current && sideRef.current?.contains(document.activeElement)) menuRef.current?.focus()
+    wasOpen.current = open
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', onKey)
@@ -36,9 +49,9 @@ export function AppShell({ sidebar, children, drawerBelow, navKey }: Props) {
   }, [open])
 
   return (
-    <DrawerContext.Provider value={{ open, toggle: () => setOpen(o => !o) }}>
+    <DrawerContext.Provider value={{ open, toggle: () => setOpen(o => !o), menuRef }}>
       <div className={`shell drawer-${drawerBelow} ${open ? 'drawer-open' : ''}`}>
-        <aside id="sidebar" className="sidebar" aria-label="Lessons">{sidebar}</aside>
+        <aside ref={sideRef} id="sidebar" className="sidebar" aria-label="Lessons">{sidebar}</aside>
         {open && <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
         <main className="content">{children}</main>
       </div>

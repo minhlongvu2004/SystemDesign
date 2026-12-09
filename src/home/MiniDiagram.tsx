@@ -12,11 +12,22 @@ const LOOK: Record<BlockKind, { fill: string; stroke: string; text: string }> = 
   limiter: LIMITER,
   queue: QUEUE_CARD,
 }
-const FONT = 26
-const BOX_H = 58
-const COL_GAP = 56
+const FONT = 30
+const BOX_H = 84
+const COL_GAP = 44
 
-const boxW = (n: NodeSpec) => Math.max(110, n.label.length * FONT * 0.56 + 28)
+/** Labels longer than 10 letters go on two lines, so boxes stay narrow and the text stays readable when the drawing is small. */
+function lines(label: string): string[] {
+  const words = label.split(' ')
+  if (words.length < 2 || label.length <= 10) return [label]
+  let best = [label], width = Infinity
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ')
+    if (Math.max(a.length, b.length) < width) { width = Math.max(a.length, b.length); best = [a, b] }
+  }
+  return best
+}
+const boxW = (n: NodeSpec) => Math.max(100, Math.max(...lines(n.label).map(t => t.length)) * FONT * 0.58 + 30)
 
 /** A small still drawing of a lesson's starting setup, in the simulator's colours. It shows where you start, never the answer. */
 export function MiniDiagram({ topology, title }: { topology: Topology; title: string }) {
@@ -54,7 +65,9 @@ export function MiniDiagram({ topology, title }: { topology: Topology; title: st
           <g key={n.id}>
             <rect x={x - w / 2} y={y - BOX_H / 2} width={w} height={BOX_H} rx={14} fill={c.fill} stroke={c.stroke} strokeWidth={2.5} />
             {(n.kind === 'server' || n.kind === 'database') && <circle cx={x - w / 2 + 16} cy={y} r={6} fill={n.color ?? '#3b82f6'} />}
-            <text x={x + ((n.kind === 'server' || n.kind === 'database') ? 8 : 0)} y={y + FONT * 0.36} textAnchor="middle" fontSize={FONT} fontWeight={600} fill={c.text} fontFamily="Inter, sans-serif">{n.label}</text>
+            <text x={x + ((n.kind === 'server' || n.kind === 'database') ? 8 : 0)} y={y + FONT * 0.36 - (lines(n.label).length - 1) * FONT * 0.55} textAnchor="middle" fontSize={FONT} fontWeight={600} fill={c.text} fontFamily="Inter, sans-serif">
+              {lines(n.label).map((t, k) => <tspan key={k} x={x + ((n.kind === 'server' || n.kind === 'database') ? 8 : 0)} dy={k ? FONT * 1.1 : 0}>{t}</tspan>)}
+            </text>
           </g>
         )
       })}

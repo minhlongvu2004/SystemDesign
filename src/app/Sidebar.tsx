@@ -51,16 +51,23 @@ export function Sidebar({ sections, lessons, progress, openSection, activeLesson
                 <ul className="les-list" id={`sec-${s.id}`}>
                   {wps.map(w => (
                     <li key={w.lesson.id}>
-                      <a
-                        className={`les ${w.state} ${activeLesson === w.lesson.id ? 'active' : ''}`}
-                        href={w.state === 'locked' ? mapHref(w) : openHref(w)}
-                        aria-label={`${w.lesson.title}, ${stateText(w)}`}
-                        aria-current={activeLesson === w.lesson.id ? 'page' : undefined}
-                        title={w.lesson.title}
-                      >
-                        {w.state === 'locked' ? <LockIcon /> : <span className="dot" aria-hidden="true" />}
-                        <span className="nm">{w.lesson.title}</span>
-                      </a>
+                      {activeLesson === w.lesson.id ? (
+                        // the lesson open now: not a link, since following it would change nothing
+                        <span className={`les ${w.state} active`} aria-current="page" title={w.lesson.title}>
+                          <span className="dot" aria-hidden="true" />
+                          <span className="nm">{w.lesson.title}</span>
+                        </span>
+                      ) : (
+                        <a
+                          className={`les ${w.state}`}
+                          href={w.state === 'locked' ? mapHref(w) : openHref(w)}
+                          aria-label={`${w.lesson.title}, ${stateText(w)}`}
+                          title={w.lesson.title}
+                        >
+                          {w.state === 'locked' ? <LockIcon /> : <span className="dot" aria-hidden="true" />}
+                          <span className="nm">{w.lesson.title}</span>
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -46,7 +46,7 @@ export const scalingUp: Lesson = {
   command: './learn scaling_up',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
   difficulty: 1,
-  brief: { job: 'Traffic peaks at 2,500 req/s with bursts. Fail under 2% and stay within $1,300/month.' },
+  brief: { job: 'Traffic peaks at 2,500 req/s with bursts. Keep failures under 2%, within $1,300/month.' },
 
   problem: {
     text: (

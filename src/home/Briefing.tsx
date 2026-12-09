@@ -15,7 +15,8 @@ export function Briefing({ w, next, sectionTitle, unlockAfter, onSelect }: Props
   const locked = w.state === 'locked'
   const l = w.lesson
   return (
-    <section className="briefing card" aria-labelledby="briefing-title" aria-live="polite">
+    <section className="briefing card" aria-labelledby="briefing-title">
+      <p className="sr-only" role="status">Briefing: {l.title}, waypoint {w.n}{locked ? ', locked' : ''}</p>
       <div className="kicker">Briefing · Waypoint {w.n} · {DIFFICULTY[l.difficulty]}</div>
       <h2 id="briefing-title">{l.title}</h2>
       <div className="job"><b>The job</b> {l.brief.job}</div>

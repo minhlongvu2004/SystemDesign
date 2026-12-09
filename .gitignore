@@ -25,5 +25,3 @@ dist-ssr
 
 .superpowers/
 coverage/
-public/_seed.html
-public/_frame.html

@@ -96,7 +96,7 @@ h1,h2,h3,h4{font-family:var(--f-head)}
 @keyframes pulse{0%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(1.7)}}
 @keyframes ring{to{stroke-dashoffset:-20}}
 
-.brief-col{position:sticky;top:72px;scroll-margin-top:70px}
+.brief-col{position:sticky;top:72px;scroll-margin-top:70px;max-height:calc(100vh - 88px);overflow:auto;border-radius:var(--r-card)}
 .briefing{padding:18px;background:#fffef9;box-shadow:var(--shadow-float)}
 .briefing h2{margin:4px 0 8px;font-size:22px;line-height:1.25}
 .job{background:var(--job-bg);border:1px dashed var(--job-line);border-radius:var(--r-ctl);padding:8px 10px;font-size:13.5px;margin:0 0 10px}
@@ -136,13 +136,12 @@ a.part-row:hover{background:var(--soft)}
 a.stop:hover .stop-dot{filter:brightness(.95);border-color:var(--ink3)}
 .lesson-body{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:16px 24px 60px;align-items:start}
 .lesson-main{display:flex;flex-direction:column;gap:12px;min-width:0}
-@media (min-height:760px){.lesson-main{position:sticky;top:72px}}
 .stepper{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .step{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 10px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--card);cursor:pointer;text-align:left;min-width:0}
 .step:hover{background:var(--hover)}
 .step .n{width:20px;height:20px;border-radius:50%;border:2px solid var(--idle);display:grid;place-items:center;font:800 10px var(--f-mono);margin-bottom:3px}
-.step .nm{font-weight:700;font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.step .tm{font:500 11px var(--f-mono);color:var(--ink3);white-space:nowrap}
+.step .nm{font-weight:700;font-size:13px;line-height:1.25;color:var(--ink)}
+.step .tm{font:500 11px var(--f-mono);color:var(--ink3)}
 .step.done .n{background:var(--accent);border-color:var(--accent);color:#fff}
 .step.active{background:var(--orange-soft);border-color:var(--orange)}
 .step.active .n{border-color:var(--orange);color:var(--orange-text)}
@@ -224,23 +223,22 @@ canvas{display:block;width:100%;height:auto}
 /* ───────── small screens ───────── */
 @media (max-width:1023.98px){
   .drawer-1024{grid-template-columns:minmax(0,1fr)}
-  .drawer-1024 .sidebar{position:fixed;left:0;top:0;bottom:0;width:300px;max-width:86vw;z-index:40;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(60,40,10,.2)}
-  .drawer-1024.drawer-open .sidebar{transform:none}
+  .drawer-1024 .sidebar{position:fixed;left:0;top:0;bottom:0;width:300px;max-width:86vw;z-index:40;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s;box-shadow:0 0 40px rgba(60,40,10,.2)}
+  .drawer-1024.drawer-open .sidebar{transform:none;visibility:visible;transition:transform .2s}
   .drawer-1024 .menu-btn{display:grid}
   .drawer-1024 .scrim{display:block;position:fixed;inset:0;z-index:30;background:rgba(47,42,32,.3)}
 }
 @media (max-width:1279.98px){
   .drawer-1280{grid-template-columns:minmax(0,1fr)}
-  .drawer-1280 .sidebar{position:fixed;left:0;top:0;bottom:0;width:300px;max-width:86vw;z-index:40;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(60,40,10,.2)}
-  .drawer-1280.drawer-open .sidebar{transform:none}
+  .drawer-1280 .sidebar{position:fixed;left:0;top:0;bottom:0;width:300px;max-width:86vw;z-index:40;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s;box-shadow:0 0 40px rgba(60,40,10,.2)}
+  .drawer-1280.drawer-open .sidebar{transform:none;visibility:visible;transition:transform .2s}
   .drawer-1280 .menu-btn{display:grid}
   .drawer-1280 .scrim{display:block;position:fixed;inset:0;z-index:30;background:rgba(47,42,32,.3)}
 }
 @media (max-width:900px){
   .mapgrid{grid-template-columns:minmax(0,1fr)}
-  .brief-col{position:static}
+  .brief-col{position:static;max-height:none;overflow:visible}
   .lesson-body{grid-template-columns:minmax(0,1fr)}
-  .lesson-main{position:static}
   .stepper{grid-template-columns:repeat(3,minmax(0,1fr))}
   .strip .stops em{display:none}
 }

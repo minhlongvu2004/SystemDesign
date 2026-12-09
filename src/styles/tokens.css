@@ -11,7 +11,7 @@
   /* ink (all AA on every paper colour) */
   --ink: #2f2a20; --ink2: #5d5444; --ink3: #6b6250;
   /* trail */
-  --accent: #3f7d3a; --accent-text: #2f6b2b; --orange: #e8590c; --orange-pin: #d9480f; --orange-text: #b8470a; --orange-soft: #fff1e6;
+  --accent: #3f7d3a; --accent-text: #2f6b2b; --orange: #e8590c; --orange-pin: #cc4a0d; --orange-text: #b8470a; --orange-soft: #fff1e6;
   --brown: #8a6a43; --idle: #b8a985; --flag: #c0392b;
   --job-bg: #fff6e6; --job-line: #e0b878; --job-text: #b45309;
   /* one hue per section, in order */

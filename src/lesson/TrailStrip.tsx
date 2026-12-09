@@ -25,13 +25,12 @@ export function TrailStrip({ sectionTitle, sectionIndex, waypoints, active }: Pr
           const dot = <span className="stop-dot" aria-hidden="true">{w.state === 'done' ? '✓' : w.state === 'locked' ? <LockIcon size={10} /> : w.n}</span>
           return (
             <li key={w.lesson.id} className={i && waypoints[i - 1].state === 'done' ? 'after-done' : ''}>
-              {w.state === 'locked' ? (
-                <span className={cls} aria-label={pinName(w)} title={w.lesson.title}>{dot}</span>
+              {here ? (
+                <span className={cls} role="img" aria-label={pinName(w)} aria-current="step" title={w.lesson.title}>{dot}<em aria-hidden="true">{w.lesson.title}</em></span>
+              ) : w.state === 'locked' ? (
+                <span className={cls} role="img" aria-label={pinName(w)} title={w.lesson.title}>{dot}</span>
               ) : (
-                <a className={cls} href={openHref(w)} aria-label={pinName(w)} aria-current={here ? 'step' : undefined} title={w.lesson.title}>
-                  {dot}
-                  {here && <em>{w.lesson.title}</em>}
-                </a>
+                <a className={cls} href={openHref(w)} aria-label={pinName(w)} title={w.lesson.title}>{dot}</a>
               )}
             </li>
           )

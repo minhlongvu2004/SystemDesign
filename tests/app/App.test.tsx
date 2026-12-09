@@ -98,3 +98,17 @@ describe('lesson page in the app', () => {
     expect(screen.getByText('Finish the lessons before it to unlock this one.')).toBeInTheDocument()
   })
 })
+
+describe('sidebar drawer', () => {
+  it('opens from the menu button, moves focus in, and closes with Escape', async () => {
+    render(<App />)
+    const menu = screen.getByRole('button', { name: 'Lessons menu' })
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(menu)
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+    expect(sidebar()).toContainElement(document.activeElement as HTMLElement)
+    await userEvent.keyboard('{Escape}')
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(menu).toHaveFocus()
+  })
+})
