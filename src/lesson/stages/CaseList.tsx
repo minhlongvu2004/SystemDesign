@@ -27,7 +27,7 @@ export function CaseList({ cases, results, running, hidden, showMs, showP95 }: P
           <div key={i} className={`case ${cls}`}>
             <span className="st" aria-hidden="true">{st}</span>
             <span>{label}</span>
-            <span className="pct">{r ? `${(r.failPct * 100).toFixed(1)}% failed${showMs && r.ms != null ? ` · ${Math.round(r.ms)} ms` : ''}${showP95 && r.p95 != null ? ` · p95 ${Math.round(r.p95)} ms` : ''}${r.lost ? ` · ${r.lost.toLocaleString('en-US')} lost after confirming` : ''}` : ''}</span>
+            <span className="pct">{r ? `${(r.failPct * 100).toFixed(1)}% failed${showMs && r.ms != null ? ` · ${Math.round(r.ms)} ms` : ''}${showP95 && r.p95 != null ? ` · p95 ${Math.round(r.p95)} ms` : ''}${r.lost ? ` · ${r.lost.toLocaleString('en-US')} lost after confirming` : ''}${r.dup ? ` · ${r.dup.toLocaleString('en-US')} done twice` : ''}` : ''}</span>
             <span className="sr-only">{status}</span>
           </div>
         )

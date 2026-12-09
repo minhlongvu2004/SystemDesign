@@ -32,7 +32,8 @@ export function checkLessonShape(L: Lesson): void {
   // the problem's slider can reach a breaking point
   const w = createShownWorld(L.problem.topology, 1, L.problem.events)
   setTraffic(w, L.problem.slider.max)
-  let worst = 0
-  for (let i = 0; i < 60 * 6; i++) { stepWorld(w); if (i > 120) worst = Math.max(worst, liveStats(w).dropPct) }
-  expect(worst).toBeGreaterThan(L.problem.breakAt.failPct)
+  let worst = 0, dup = 0
+  for (let i = 0; i < 60 * 8; i++) { stepWorld(w); if (i > 120) worst = Math.max(worst, liveStats(w).dropPct); dup = liveStats(w).dup ?? 0 }
+  if (L.problem.breakAt.onDup) expect(dup).toBeGreaterThan(0)
+  else expect(worst).toBeGreaterThan(L.problem.breakAt.failPct)
 }

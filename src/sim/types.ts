@@ -109,6 +109,8 @@ export interface LiveStats {
   ms: number | null
   /** reply time that 95% of answered requests beat (ms), or null when nothing was served */
   p95?: number | null
+  /** requests carried out twice so far in this world */
+  dup?: number
 }
 
 export interface Dot {

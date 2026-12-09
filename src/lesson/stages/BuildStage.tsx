@@ -60,7 +60,7 @@ export function BuildStage({ lesson, state, dispatch, sim, onDesignChange }: Sta
       </div>
       <button
         className="btn" disabled={busy || empty}
-        onClick={() => startRun({ mode: 'examples', cases: b.examples, topology: b.topology(d), seed: PRACTICE_SEED, maxFailPct: lesson.submit.maxFailPct, maxMs: lesson.submit.maxMs, maxLost: lesson.submit.maxLost, maxP95: lesson.submit.maxP95 })}
+        onClick={() => startRun({ mode: 'examples', cases: b.examples, topology: b.topology(d), seed: PRACTICE_SEED, maxFailPct: lesson.submit.maxFailPct, maxMs: lesson.submit.maxMs, maxLost: lesson.submit.maxLost, maxP95: lesson.submit.maxP95, maxDup: lesson.submit.maxDup })}
       >
         ▶ Run examples
       </button>

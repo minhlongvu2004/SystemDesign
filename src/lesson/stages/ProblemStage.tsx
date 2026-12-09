@@ -14,6 +14,7 @@ export function ProblemStage({ lesson, state, dispatch, sim, next }: StageProps)
 
   useEffect(() => {
     if (state.problemBroken) return
+    if (p.breakAt.onDup && (sim.stats.dup ?? 0) > 0) { dispatch({ type: 'markBroken' }); return }
     if (sim.stats.dropPct > p.breakAt.failPct || (p.breakAt.p95Ms != null && (sim.stats.p95 ?? 0) > p.breakAt.p95Ms)) {
       if (since.current == null) since.current = sim.time
       else if (sim.time - since.current >= p.breakAt.forSeconds) dispatch({ type: 'markBroken' })

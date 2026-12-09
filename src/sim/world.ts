@@ -197,6 +197,7 @@ export function liveStats(w: World): LiveStats {
     dropPct: sv + dr ? dr / (sv + dr) : 0,
     ms: sv ? (wait / sv) * 1000 + NET_MS : null,
     p95: p95Ms(waits),
+    dup: w.counters.dup * REQ_PER_DOT,
   }
 }
 

@@ -61,8 +61,8 @@ export interface Lesson {
     brokenText: ReactNode
     topology: Topology
     slider: { min: number; max: number; step: number; start: number }
-    /** broken once failures pass failPct (or, if given, the slowest 5% pass p95Ms) for forSeconds */
-    breakAt: { failPct: number; forSeconds: number; p95Ms?: number }
+    /** broken once failures pass failPct (or, if given, the slowest 5% pass p95Ms) for forSeconds; with onDup, also as soon as anything is done twice */
+    breakAt: { failPct: number; forSeconds: number; p95Ms?: number; onDup?: boolean }
     /** things that happen on their own while the learner watches, e.g. a crash */
     events?: CaseEvent[]
   }
@@ -88,6 +88,8 @@ export interface Lesson {
     maxLost?: number
     /** if set, a case also fails when the slowest 5% of replies take longer than this (ms); the live panel then shows the p95 too */
     maxP95?: number
+    /** if set, a case also fails when more writes than this were carried out twice (a retry of a request that had already gone through) */
+    maxDup?: number
     seed: number
     hint(d: Design, failedAt: number, r: CaseResult): ReactNode
     /** a monthly cost only the run can show (e.g. servers billed by the minute); it counts against the budget with the design's price */
