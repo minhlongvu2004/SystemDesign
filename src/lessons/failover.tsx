@@ -55,6 +55,8 @@ export const failover: Lesson = {
   lede: 'Find every part that can take the whole shop down, and give it a backup.',
   command: './learn failover',
   times: ['~1 min', '~4 min', '~3 min', '~3 min', '~3 min', '~2 min'],
+  difficulty: 3,
+  brief: { job: 'Peak 2,400 req/s. Survive servers, the load balancer and the database dying, within $900/month.' },
 
   problem: {
     text: (

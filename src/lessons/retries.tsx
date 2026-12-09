@@ -54,6 +54,8 @@ export const retries: Lesson = {
   lede: 'Trying again helps, until everyone tries again at once.',
   command: './learn retries',
   times: ['~1 min', '~3 min', '~3 min', '~3 min', '~3 min', '~2 min'],
+  difficulty: 2,
+  brief: { job: 'A server for 2,000 req/s that blinks and spikes. Recover every time, within $300/month.' },
 
   problem: {
     text: (

@@ -89,6 +89,8 @@ export const circuitBreakers: Lesson = {
   lede: 'When a neighbour hangs, don’t wait for it: fail fast, and protect everyone else.',
   command: './learn circuit-breakers',
   times: ['~1 min', '~4 min', '~4 min', '~4 min', '~4 min', '~2 min'],
+  difficulty: 3,
+  brief: { job: '2,400–3,000 req/s and a payment service that hangs. Keep browsing up within $250/month.' },
 
   problem: {
     text: (

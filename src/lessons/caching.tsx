@@ -58,6 +58,8 @@ export const caching: Lesson = {
   lede: 'Keep popular answers close by, so the slow database only does the work nobody has asked for yet.',
   command: './learn caching',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
+  difficulty: 2,
+  brief: { job: 'Peak 2,400 req/s on a database that handles 300 req/s. Stay within $400/month.' },
 
   problem: {
     text: (

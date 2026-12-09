@@ -43,6 +43,8 @@ export const firstServer: Lesson = {
   lede: 'Learn to read the simulation: requests, reply time, limits, queues and dropped requests.',
   command: './learn first_server',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
+  difficulty: 1,
+  brief: { job: 'Pick one server for a 600 req/s peak. Fail under 2% and stay within $250/month.' },
 
   problem: {
     text: (

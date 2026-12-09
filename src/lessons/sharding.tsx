@@ -63,6 +63,8 @@ export const sharding: Lesson = {
   lede: 'When one database can’t keep up with the writes, split the data itself.',
   command: './learn sharding',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
+  difficulty: 3,
+  brief: { job: 'Up to 2,400 orders/s, and each database handles about 1,000. Stay within $400/month.' },
 
   problem: {
     text: (

@@ -51,6 +51,8 @@ export const zones: Lesson = {
   lede: 'Where your backup lives matters as much as having one.',
   command: './learn zones',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
+  difficulty: 3,
+  brief: { job: 'Up to 2,400 req/s while zone A may go dark. Replies under 150 ms, within $300/month.' },
 
   problem: {
     text: (

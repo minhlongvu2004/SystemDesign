@@ -49,6 +49,13 @@ export interface Lesson {
   command: string
   /** rough time per part, one per tab */
   times: string[]
+  /** 1 Easy, 2 Moderate, 3 Hard: sets the map's kicker and how much altitude the waypoint climbs */
+  difficulty: 1 | 2 | 3
+  /** what the home page's briefing says about the lesson before it's opened */
+  brief: {
+    /** one line with the build challenge's real numbers; a test checks each number appears in build.task */
+    job: string
+  }
   problem: {
     text: ReactNode
     brokenText: ReactNode

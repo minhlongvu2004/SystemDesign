@@ -75,6 +75,8 @@ export const loadBalancing: Lesson = {
   lede: 'Spread traffic across many servers so no single machine melts.',
   command: './learn load_balancing',
   times: ['~1 min', '~3 min', '~4 min', '~2 min', '~3 min', '~2 min'],
+  difficulty: 2,
+  brief: { job: 'Peak 3,000 req/s, survive losing one server, and stay within $700/month.' },
 
   problem: {
     text: (

@@ -51,6 +51,8 @@ export const estimation: Lesson = {
   lede: 'Turn “two million users” into a number of servers, before launch day.',
   command: './learn estimation',
   times: ['~1 min', '~3 min', '~2 min', '~2 min', '~4 min', '~2 min'],
+  difficulty: 2,
+  brief: { job: '2 million users a day, 10 requests each, peaks of 10×. Size it within $450/month.' },
 
   problem: {
     text: (

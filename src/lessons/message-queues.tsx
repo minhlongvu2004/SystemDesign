@@ -65,6 +65,8 @@ export const messageQueues: Lesson = {
   lede: 'Say “got it” straight away, and do the slow work a moment later.',
   command: './learn message_queues',
   times: ['~1 min', '~3 min', '~3 min', '~3 min', '~3 min', '~2 min'],
+  difficulty: 2,
+  brief: { job: 'Rushes of 2,500 orders/s, and no order waits over 5 seconds. Stay within $400/month.' },
 
   problem: {
     text: (

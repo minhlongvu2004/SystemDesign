@@ -73,6 +73,8 @@ export const autoscaling: Lesson = {
   lede: 'Rent extra servers the moment the shop gets busy.',
   command: './learn autoscaling',
   times: ['~1 min', '~3 min', '~3 min', '~3 min', '~3 min', '~2 min'],
+  difficulty: 3,
+  brief: { job: 'Normal 1,500 req/s, rushes up to 4,500. Servers plus the usage bill within $390/month.' },
 
   problem: {
     text: (

@@ -51,6 +51,8 @@ export const readReplicas: Lesson = {
   lede: 'Most requests only look. Give the lookers their own copies of the database.',
   command: './learn read_replicas',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
+  difficulty: 2,
+  brief: { job: 'Up to 2,100 req/s and a 40% write rush on a primary that handles 1,000. Stay within $600/month.' },
 
   problem: {
     text: (

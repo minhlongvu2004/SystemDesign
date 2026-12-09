@@ -56,6 +56,8 @@ export const rateLimiting: Lesson = {
   lede: 'Turn away anyone who asks too often, without turning away your real customers.',
   command: './learn rate_limiting',
   times: ['~1 min', '~4 min', '~3 min', '~2 min', '~3 min', '~2 min'],
+  difficulty: 2,
+  brief: { job: 'Servers handle 2,000 req/s. Survive a scraper, a flash sale and 80 bots within $500/month.' },
 
   problem: {
     text: (

@@ -58,6 +58,8 @@ export const cdn: Lesson = {
   lede: 'Shoppers are everywhere. Put copies of your shop close to them.',
   command: './learn cdn',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
+  difficulty: 2,
+  brief: { job: 'Shoppers worldwide, up to 3,000 req/s. Average replies under 150 ms, within $400/month.' },
 
   problem: {
     text: (
