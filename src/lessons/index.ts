@@ -15,10 +15,11 @@ import { zones } from './zones'
 import { circuitBreakers } from './circuit-breakers'
 import { sessions } from './sessions'
 import { coldCaches } from './cold-caches'
+import { consistentHashing } from './consistent-hashing'
 import type { Lesson } from './types'
 
 /** Every playable lesson. Adding a lesson file here puts it on the home page. */
-export const LESSONS: Lesson[] = [firstServer, scalingUp, loadBalancing, caching, rateLimiting, failover, messageQueues, cdn, readReplicas, sharding, autoscaling, retries, estimation, zones, circuitBreakers, sessions, coldCaches].sort((a, b) => a.order - b.order)
+export const LESSONS: Lesson[] = [firstServer, scalingUp, loadBalancing, caching, rateLimiting, failover, messageQueues, cdn, readReplicas, sharding, autoscaling, retries, estimation, zones, circuitBreakers, sessions, coldCaches, consistentHashing].sort((a, b) => a.order - b.order)
 
 export interface Section {
   id: string

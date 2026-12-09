@@ -77,7 +77,8 @@ function fire(w: World, e: CaseEvent): void {
   }
   if (e.kind === 'flush') {
     const c = w.nodes[e.node]
-    if (c?.kind === 'cache' && !(e.crash && w.specs[e.node].replica)) c.cold = { at: w.now, share: e.share, holdS: e.holdS, refillS: e.refillS, dup: e.dup }
+    const share = (e.tag != null ? w.specs[e.node]?.lose?.[e.tag] : undefined) ?? e.share
+    if (c?.kind === 'cache' && !(e.crash && w.specs[e.node].replica)) c.cold = { at: w.now, share, holdS: e.holdS, refillS: e.refillS, dup: e.dup }
     return
   }
   if (e.kind === 'revive') {

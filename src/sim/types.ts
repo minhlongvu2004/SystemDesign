@@ -32,6 +32,8 @@ export interface NodeSpec {
   coalesce?: boolean
   /** Caches: a warm copy takes over when the cache crashes, so a 'flush' event with `crash` loses nothing. */
   replica?: boolean
+  /** Caches: how much a tagged 'flush' event loses on this cache (share of all requests), instead of the event's own share. */
+  lose?: Record<string, number>
   /** Bots: total requests per second, and how many separate bot clients send them. */
   rate?: number
   clients?: number
@@ -83,8 +85,9 @@ export type CaseEvent =
   | { at: number; kind: 'lag'; node: NodeId; s: number }
   /** A cache loses items: `share` of all requests stop being hits. They stay lost for `holdS` seconds, then come back evenly over `refillS`.
    *  `dup`: the share of those misses that ask for an item already being fetched (a cache with `coalesce` lets them wait instead).
-   *  `crash`: the cache itself restarted empty (a cache with a `replica` loses nothing). */
-  | { at: number; kind: 'flush'; node: NodeId; share: number; holdS: number; refillS: number; dup: number; crash?: boolean }
+   *  `crash`: the cache itself restarted empty (a cache with a `replica` loses nothing).
+   *  `tag`: the cache's own `lose[tag]`, if it has one, replaces `share` (how much moves depends on how the cache is built). */
+  | { at: number; kind: 'flush'; node: NodeId; share: number; holdS: number; refillS: number; dup: number; crash?: boolean; tag?: string }
 
 export interface LiveStats {
   /** req/s served over the stats window */
