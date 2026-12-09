@@ -48,13 +48,29 @@ export interface SimController {
 const EMPTY: LiveStats = { served: 0, dropped: 0, dropPct: 0, ms: null }
 const EMPTY_TOPOLOGY: Topology = { colX: [80, 320, 620], nodes: [] }
 
+/**
+ * Size the canvas's pixels to the size it is shown at (times the screen's pixel density), so the drawing stays sharp at any width.
+ * Drawing code keeps using w × h units. An absolutely placed canvas (the lesson page's fit-to-screen layout) is scaled to fit
+ * inside its parent box, keeping its shape; otherwise its CSS width decides and the height follows.
+ */
 export function fitCanvas(c: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {
   const ctx = c.getContext('2d')
   if (!ctx) return null
   const r = window.devicePixelRatio || 1
-  const pw = Math.round(w * r), ph = Math.round(h * r)
+  let cssW = c.clientWidth || w
+  const box = c.parentElement
+  if (box && getComputedStyle(c).position === 'absolute' && box.clientWidth > 0 && box.clientHeight > 0) {
+    const s = Math.min(box.clientWidth / w, box.clientHeight / h)
+    cssW = w * s
+    const sw = `${Math.floor(cssW)}px`, sh = `${Math.floor(h * s)}px`
+    if (c.style.width !== sw || c.style.height !== sh) { c.style.width = sw; c.style.height = sh }
+  } else if (c.style.width) {
+    c.style.width = ''
+    c.style.height = ''
+  }
+  const pw = Math.max(1, Math.round(cssW * r)), ph = Math.max(1, Math.round((cssW * h / w) * r))
   if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph }
-  ctx.setTransform(r, 0, 0, r, 0, 0)
+  ctx.setTransform(pw / w, 0, 0, ph / h, 0, 0)
   return ctx
 }
 

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { mapHref, openHref, pinName, type Waypoint } from '../trail/model'
+import { openHref, pinName, type Waypoint } from '../trail/model'
 import { Badge, LockIcon } from '../ui/ui'
 import { hue } from '../ui/hue'
 
@@ -11,9 +11,8 @@ interface Props {
   active: string
 }
 
-/** The section's waypoints as small stops on a line, with a way back to the full map. */
+/** The section's waypoints as small stops on a line, in the lesson page's top bar. */
 export function TrailStrip({ sectionTitle, sectionIndex, waypoints, active }: Props) {
-  const me = waypoints.find(w => w.lesson.id === active)
   return (
     <nav className="strip card" aria-label={`${sectionTitle} trail`} style={{ '--c': hue(sectionIndex) } as CSSProperties}>
       <Badge index={sectionIndex} />
@@ -26,7 +25,7 @@ export function TrailStrip({ sectionTitle, sectionIndex, waypoints, active }: Pr
           return (
             <li key={w.lesson.id} className={i && waypoints[i - 1].state === 'done' ? 'after-done' : ''}>
               {here ? (
-                <span className={cls} role="img" aria-label={pinName(w)} aria-current="step" title={w.lesson.title}>{dot}<em aria-hidden="true">{w.lesson.title}</em></span>
+                <span className={cls} role="img" aria-label={pinName(w)} aria-current="step" title={w.lesson.title}>{dot}</span>
               ) : w.state === 'locked' ? (
                 <span className={cls} role="img" aria-label={pinName(w)} title={w.lesson.title}>{dot}</span>
               ) : (
@@ -36,7 +35,6 @@ export function TrailStrip({ sectionTitle, sectionIndex, waypoints, active }: Pr
           )
         })}
       </ol>
-      {me && <a className="btn-ghost sm" href={mapHref(me)}>See full map</a>}
     </nav>
   )
 }

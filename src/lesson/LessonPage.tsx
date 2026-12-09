@@ -79,7 +79,7 @@ export function LessonPage(props: LessonPageProps) {
   const backHref = mapHash(lesson.section, lesson.id)
 
   return (
-    <>
+    <div className="lesson-page">
       <div className="topbar">
         <MenuButton />
         {trail && <a className="back" href={backHref}>← Map</a>}
@@ -87,8 +87,8 @@ export function LessonPage(props: LessonPageProps) {
           {trail && <><a href={backHref}>{trail.sectionTitle}</a><span aria-hidden="true">/</span></>}
           <h1>{lesson.title}</h1><span aria-hidden="true">/</span><span>{TAB_NAMES[state.stage]}</span>
         </div>
+        {trail && <TrailStrip sectionTitle={trail.sectionTitle} sectionIndex={trail.sectionIndex} waypoints={trail.waypoints} active={lesson.id} />}
       </div>
-      {trail && <TrailStrip sectionTitle={trail.sectionTitle} sectionIndex={trail.sectionIndex} waypoints={trail.waypoints} active={lesson.id} />}
       <div className="lesson-body">
         <div className="lesson-main">
           <SimPanel sim={sim} label={SIM_LABELS[state.stage]} showChart={state.stage === 3} replacement={state.stage === 5 ? <QuizPanel {...stageProps} /> : undefined} />
@@ -111,6 +111,6 @@ export function LessonPage(props: LessonPageProps) {
         </div>
         <div className="stage-panel card" id="lesson-panel" role="tabpanel" aria-labelledby={`tab-${state.stage}`}>{side}</div>
       </div>
-    </>
+    </div>
   )
 }

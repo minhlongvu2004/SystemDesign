@@ -21,7 +21,9 @@ export function SimPanel({ sim, label, showChart, replacement }: Props) {
         <span className="live">LIVE</span>
       </div>
       {replacement ? <div className="quiz">{replacement}</div> : null}
-      <canvas ref={sim.canvasRef} role="img" aria-label={label} style={{ display: replacement ? 'none' : 'block' }} />
+      <div className="canvas-box" style={{ display: replacement ? 'none' : undefined }}>
+        <canvas ref={sim.canvasRef} width={760} height={420} role="img" aria-label={label} />
+      </div>
       {!replacement && (
         <div className="metrics">
           <div className="m"><b>{fmt(sim.traffic)}</b><span>req/s in</span></div>
@@ -31,7 +33,7 @@ export function SimPanel({ sim, label, showChart, replacement }: Props) {
         </div>
       )}
       <div className="chartWrap" style={{ display: showChart && !replacement ? 'block' : 'none' }}>
-        <canvas ref={sim.chartRef} aria-label="Traffic chart: incoming, served and dropped requests per second" role="img" />
+        <canvas ref={sim.chartRef} width={760} height={120} aria-label="Traffic chart: incoming, served and dropped requests per second" role="img" />
         <div className="legend">
           <span><i style={{ background: 'var(--sfaint)' }} />incoming</span>
           <span><i style={{ background: 'var(--sok)' }} />served</span>

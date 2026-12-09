@@ -119,8 +119,9 @@ a.part-row:hover{background:var(--soft)}
 .next-on{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:13px;color:var(--ink2)}
 
 /* ───────── lesson page ───────── */
-.strip{display:flex;align-items:center;gap:12px;margin:16px 24px 0;padding:10px 16px;font-size:14px}
-.strip-title{white-space:nowrap}
+/* the trail strip sits in the lesson page's top bar: the breadcrumb already names the section */
+.strip{display:flex;align-items:center;gap:12px;flex:1;min-width:240px;margin-left:12px;padding:0;background:none;border:0;box-shadow:none;font-size:14px}
+.strip .badge,.strip-title{display:none}
 .stops{list-style:none;display:flex;align-items:center;flex:1;min-width:0;margin:0;padding:0}
 .stops li{display:flex;align-items:center;flex:none}
 .stops li+li{flex:1}
@@ -134,7 +135,7 @@ a.part-row:hover{background:var(--soft)}
 .stop.locked{opacity:.75}
 .stop em{font-style:normal;font-weight:700;color:var(--orange-text);white-space:nowrap}
 a.stop:hover .stop-dot{filter:brightness(.95);border-color:var(--ink3)}
-.lesson-body{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:16px 24px 60px;align-items:start}
+.lesson-body{display:grid;grid-template-columns:minmax(0,1fr) clamp(420px,34vw,560px);gap:20px;padding:16px 24px 60px;align-items:start}
 .lesson-main{display:flex;flex-direction:column;gap:12px;min-width:0}
 .stepper{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .step{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 10px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--card);cursor:pointer;text-align:left;min-width:0}
@@ -220,6 +221,36 @@ canvas{display:block;width:100%;height:auto}
 .expl{padding:12px 14px;margin:6px 0 12px;font-size:15px;line-height:1.6;border-left:3px solid;border-radius:0 var(--r-ctl) var(--r-ctl) 0}
 .expl.ok{background:var(--sokbg);border-color:var(--sok)} .expl.bad{background:var(--sbadbg);border-color:var(--shot)}
 
+/* ───────── lesson page fits one screen on desktop: the simulation scales to the room left, the stage panel scrolls ───────── */
+@media (min-width:901px) and (min-height:600px){
+  .lesson-page{display:flex;flex-direction:column;height:100vh}
+  .lesson-body{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);padding-bottom:16px}
+  .lesson-main{min-height:0;height:100%}
+  .lesson-main .stagebox{flex:1;min-height:0;display:flex;flex-direction:column}
+  .canvas-box{flex:1;min-height:120px;position:relative}
+  .canvas-box canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:auto}
+  .stage-panel{max-height:100%;overflow:auto;overscroll-behavior:contain}
+  .lesson-main .quiz{flex:1;min-height:0;overflow:auto}
+  .lesson-main .chartWrap canvas{width:auto;max-width:100%;max-height:110px;margin:0 auto}
+  /* a denser stage panel, so most parts fit without scrolling */
+  .stage-panel{padding:16px 18px;gap:10px;font-size:14.5px;line-height:1.55}
+  .stage-panel h2{font-size:20px}
+  .stage-panel .call{padding:9px 11px;font-size:14px}
+  .stage-panel .part{padding:6px 10px}
+  .stage-panel .case,.stage-panel .wsrow{padding:7px 10px}
+}
+/* short laptop screens: a little tighter still */
+@media (min-width:901px) and (min-height:600px) and (max-height:860px){
+  .lesson-page .topbar{min-height:48px;padding-top:4px;padding-bottom:4px}
+  .lesson-body{padding-top:12px;padding-bottom:12px;gap:16px}
+  .lesson-main{gap:8px}
+  .step{padding:6px 9px}
+  .stage-panel{padding:14px 16px;gap:8px;font-size:14px;line-height:1.5}
+  .stage-panel h2{font-size:18px}
+  .stage-panel .call{padding:8px 10px;font-size:13.5px}
+  .stage-panel .part{padding:5px 9px}
+}
+
 /* ───────── small screens ───────── */
 @media (max-width:1023.98px){
   .drawer-1024{grid-template-columns:minmax(0,1fr)}
@@ -228,7 +259,7 @@ canvas{display:block;width:100%;height:auto}
   .drawer-1024 .menu-btn{display:grid}
   .drawer-1024 .scrim{display:block;position:fixed;inset:0;z-index:30;background:rgba(47,42,32,.3)}
 }
-@media (max-width:1279.98px){
+@media (max-width:1439.98px){
   .drawer-1280{grid-template-columns:minmax(0,1fr)}
   .drawer-1280 .sidebar{position:fixed;left:0;top:0;bottom:0;width:300px;max-width:86vw;z-index:40;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility 0s .2s;box-shadow:0 0 40px rgba(60,40,10,.2)}
   .drawer-1280.drawer-open .sidebar{transform:none;visibility:visible;transition:transform .2s}
@@ -241,14 +272,13 @@ canvas{display:block;width:100%;height:auto}
   .lesson-body{grid-template-columns:minmax(0,1fr)}
   .stepper{grid-template-columns:repeat(3,minmax(0,1fr))}
   .strip .stops em{display:none}
+  .lesson-page .topbar{flex-wrap:wrap}
+  .strip{flex-basis:100%;margin:2px 0 0}
 }
 @media (max-width:600px){
   .home{padding:14px 12px 60px}
   .map{padding:14px 12px}
   .topbar{padding:8px 12px}
-  .strip{margin:12px 12px 0;padding:8px 10px;flex-wrap:wrap}
-  .strip-title{flex:1}
-  .stops{order:3;flex-basis:100%}
   .lesson-body{padding:12px 12px 40px}
   .stage-panel{padding:16px}
   .metrics{grid-template-columns:repeat(2,1fr)} .m:nth-child(2){border-right:0}
