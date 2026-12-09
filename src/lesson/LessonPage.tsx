@@ -10,6 +10,11 @@ import { SubmitStage } from './stages/SubmitStage'
 import { MathStage } from './stages/MathStage'
 import { QuizPanel, QuizSide } from './stages/QuizStage'
 import type { StageProps } from './stages/types'
+import { MenuButton } from '../app/AppShell'
+import { mapHash } from '../app/route'
+import { partMinutes } from '../lessons/time'
+import type { Waypoint } from '../trail/model'
+import { TrailStrip } from './TrailStrip'
 
 export const TAB_NAMES = ['The problem', 'Learn', 'Build', 'Submit', 'The math', 'Quick check']
 
@@ -21,6 +26,8 @@ export interface LessonPageProps {
   onDesignChange?(design: Design): void
   onPartDone?(part: number): void
   onQuizScore?(score: number): void
+  /** where this lesson sits on its section's trail: shows "← Map" and the trail strip */
+  trail?: { sectionTitle: string; sectionIndex: number; waypoints: Waypoint[] }
 }
 
 const SIM_LABELS = [
@@ -67,32 +74,42 @@ export function LessonPage(props: LessonPageProps) {
   else if (state.stage === 4) side = <MathStage {...stageProps} />
   else side = <QuizSide {...stageProps} />
 
+  const mins = partMinutes(lesson)
+  const { trail } = props
+  const backHref = mapHash(lesson.section, lesson.id)
+
   return (
     <>
-      <header>
-        <div className="kicker">{lesson.kicker}</div>
-        <h1>{lesson.title}</h1>
-        <p className="lede">{lesson.lede}</p>
-      </header>
-      <div className="tabs" role="tablist" aria-label="Lesson parts">
-        {TAB_NAMES.map((name, i) => {
-          const done = state.partsDone[i] && i !== state.stage
-          return (
-            <button
-              key={name} role="tab" id={`tab-${i}`} aria-selected={i === state.stage} aria-controls="lesson-panel"
-              className={`tab ${i === state.stage ? 'active' : ''} ${done ? 'done' : ''}`}
-              onClick={() => go(i)}
-            >
-              <span className="n">{done ? '✓' : i + 1}</span>
-              {name}
-              <span className="tm">{lesson.times[i]}{done ? ' · done' : ''}</span>
-            </button>
-          )
-        })}
+      <div className="topbar">
+        <MenuButton />
+        {trail && <a className="back" href={backHref}>← Map</a>}
+        <div className="crumb">
+          {trail && <><a href={backHref}>{trail.sectionTitle}</a><span aria-hidden="true">/</span></>}
+          <h1>{lesson.title}</h1><span aria-hidden="true">/</span><span>{TAB_NAMES[state.stage]}</span>
+        </div>
       </div>
-      <div className="main">
-        <div className="side" id="lesson-panel" role="tabpanel" aria-labelledby={`tab-${state.stage}`}>{side}</div>
-        <SimPanel sim={sim} label={SIM_LABELS[state.stage]} showChart={state.stage === 3} replacement={state.stage === 5 ? <QuizPanel {...stageProps} /> : undefined} />
+      {trail && <TrailStrip sectionTitle={trail.sectionTitle} sectionIndex={trail.sectionIndex} waypoints={trail.waypoints} active={lesson.id} />}
+      <div className="lesson-body">
+        <div className="lesson-main">
+          <SimPanel sim={sim} label={SIM_LABELS[state.stage]} showChart={state.stage === 3} replacement={state.stage === 5 ? <QuizPanel {...stageProps} /> : undefined} />
+          <div className="stepper" role="tablist" aria-label="Lesson parts">
+            {TAB_NAMES.map((name, i) => {
+              const done = state.partsDone[i] && i !== state.stage
+              return (
+                <button
+                  key={name} role="tab" id={`tab-${i}`} aria-selected={i === state.stage} aria-controls="lesson-panel"
+                  className={`step ${i === state.stage ? 'active' : ''} ${done ? 'done' : ''}`}
+                  onClick={() => go(i)}
+                >
+                  <span className="n">{done ? '✓' : i + 1}</span>
+                  <span className="nm">{name}</span>
+                  <span className="tm">~{mins[i]} min{done ? ' · done' : ''}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div className="stage-panel card" id="lesson-panel" role="tabpanel" aria-labelledby={`tab-${state.stage}`}>{side}</div>
       </div>
     </>
   )
