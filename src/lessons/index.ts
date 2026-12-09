@@ -19,10 +19,11 @@ import { consistentHashing } from './consistent-hashing'
 import { replication } from './replication'
 import { tailLatency } from './tail-latency'
 import { idempotency } from './idempotency'
+import { bulkheads } from './bulkheads'
 import type { Lesson } from './types'
 
 /** Every playable lesson. Adding a lesson file here puts it on the home page. */
-export const LESSONS: Lesson[] = [firstServer, scalingUp, loadBalancing, caching, rateLimiting, failover, messageQueues, cdn, readReplicas, sharding, autoscaling, retries, estimation, zones, circuitBreakers, sessions, coldCaches, consistentHashing, replication, tailLatency, idempotency].sort((a, b) => a.order - b.order)
+export const LESSONS: Lesson[] = [firstServer, scalingUp, loadBalancing, caching, rateLimiting, failover, messageQueues, cdn, readReplicas, sharding, autoscaling, retries, estimation, zones, circuitBreakers, sessions, coldCaches, consistentHashing, replication, tailLatency, idempotency, bulkheads].sort((a, b) => a.order - b.order)
 
 export interface Section {
   id: string

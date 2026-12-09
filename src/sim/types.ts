@@ -19,6 +19,8 @@ export interface NodeSpec {
   color?: string
   /** Balancers: how it picks a server. */
   rule?: BalanceRule
+  /** Balancers: a short name drawn instead of “Balancer” (drawing only). */
+  title?: string
   /** Balancers with rule 'key': drawn as a load balancer with sticky sessions (each shopper always goes back to the same server). Drawing only. */
   sticky?: boolean
   /** Balancers: stop sending to a server whose answers are being held back (see the 'lag' event) once a health check notices, like a dead one. */

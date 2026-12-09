@@ -139,7 +139,7 @@ function drawBalancer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): voi
   const dead = !b.alive
   roundRect(ctx, p.x - 48, p.y - 38, 96, 76, 16, dead ? SERVER_STATE.dead.fill : BALANCER.fill, dead ? SERVER_STATE.dead.stroke : BALANCER.stroke, 1.2)
   balancerIcon(ctx, p.x, p.y, dead ? SERVER_STATE.dead.icon : BALANCER.icon)
-  text(ctx, n.rule === 'key' && !n.sticky ? 'Router' : 'Balancer', p.x, p.y + 20, '600 13px Inter', dead ? SERVER_STATE.dead.text : BALANCER.text)
+  text(ctx, n.title ?? (n.rule === 'key' && !n.sticky ? 'Router' : 'Balancer'), p.x, p.y + 20, '600 13px Inter', dead ? SERVER_STATE.dead.text : BALANCER.text)
   const sub = dead ? '✖ down' : sb === 'active' ? 'standby · active' : sb === 'idle' ? 'standby' : (n.sticky ? 'sticky sessions' : RULE_NAMES[n.rule ?? 'rr']) + (n.autoscale ? ' · autoscaling' : '')
   text(ctx, sub, p.x, p.y + 52, '11.5px Inter', dead ? SERVER_STATE.dead.text : BALANCER.sub)
 }
