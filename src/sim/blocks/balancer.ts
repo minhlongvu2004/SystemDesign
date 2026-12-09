@@ -49,7 +49,7 @@ export const balancer: BlockBehavior = {
     const target = pickTarget(w, id)
     if (!target) return recordDrop(w, dot.to, undefined, dot.client)
     ;(w.nodes[target] as ServerState).inflight++
-    sendRequest(w, id, target, w.specs[target].color ?? '#64748b', 0, dot.acc ?? 0, dot.client, dot.write, dot.tries)
+    sendRequest(w, id, target, w.specs[target].color ?? '#64748b', 0, dot.acc ?? 0, dot.client, dot.write, dot.tries, undefined, dot.done)
   },
   step: (w, id) => {
     const a = w.specs[id].autoscale, lb = w.nodes[id] as BalancerState

@@ -52,11 +52,11 @@ export const tailLatency: Lesson = {
   order: 20,
   kicker: 'RELIABILITY',
   title: 'Tail Latency',
-  lede: 'An average can look fine while one shopper in five waits half a second. Measure the slow ones.',
+  lede: 'An average can look fine while one shopper in four waits half a second. Measure the slow ones.',
   command: './learn tail-latency',
   times: ['~1 min', '~4 min', '~3 min', '~2 min', '~3 min', '~3 min'],
   difficulty: 2,
-  brief: { job: 'Peak 4,800 req/s. Keep the slowest 5% under 200 ms, even when one server turns slow, within $700/month.' },
+  brief: { job: 'Peak 4,800 req/s. Keep the p95 under 200 ms, even when one server turns slow, within $700/month.' },
 
   problem: {
     text: (
@@ -66,13 +66,13 @@ export const tailLatency: Lesson = {
           the shop is <b>sometimes</b> slow.
         </p>
         <p>
-          <b>Watch the response figure for a few seconds.</b> The big number is the <b>p95</b>: 95% of replies are faster than it.
+          <b>Watch the response figure for a few seconds.</b> The big number is the <b>p95</b>: 95% of replies take that long or less.
         </p>
       </>
     ),
     brokenText: (
       <>
-        💥 <b>One server’s disk is failing, and a quarter of all replies now take half a second.</b> The average barely moved, but one shopper in
+        💥 <b>One server’s disk is failing, and a quarter of all replies now take half a second.</b> The average rose to about 180 ms, which still looks acceptable, but one shopper in
         four waits, and a page that loads 20 things almost always hits the slow server.
         <br />
         <br />
@@ -91,7 +91,7 @@ export const tailLatency: Lesson = {
       text: (
         <>
           Server A gets slow: each of its answers takes 0.4 s longer. With six servers, only a sixth of requests go there, so the <b>average</b>{' '}
-          rises only from about 75 to 140 ms. But those shoppers wait half a second.
+          rises from about 75 to 140 ms, still under a 200 ms target. But those shoppers wait half a second.
         </>
       ),
       topology: shop(bigs(6)),
@@ -104,8 +104,8 @@ export const tailLatency: Lesson = {
       text: (
         <>
           Sort every reply time. The <b>p95</b> is the one 95% of replies beat; the slowest 5% are the <b>tail</b>. Here a sixth of replies are slow,
-          more than 5%, so the p95 jumps to the slow time. Tails matter more than they look: a page that loads 20 things hits at least one
-          slow reply far more often than 1 time in 20.
+          more than 5%, so the p95 jumps to the slow time. Tails matter more than they look: even if only 5% of replies are slow, a page that
+          loads 20 things hits at least one about 64% of the time (here, with a sixth slow, 97%).
         </>
       ),
       topology: shop(bigs(6)),
@@ -130,8 +130,8 @@ export const tailLatency: Lesson = {
       title: 'Eject the outlier',
       text: (
         <>
-          Better: let the load balancer compare servers, and <b>stop sending</b> to one that answers far slower than the rest, like a health check for
-          speed. This is <b>outlier ejection</b>. Once it notices, the tail is gone.
+          Better: let the load balancer compare servers, and <b>stop sending</b> to one that answers far slower than the rest, for a while. Some balancers
+          do this by tracking each server’s recent reply times; we’ll call it <b>outlier ejection</b>. Once it notices, the tail is gone.
         </>
       ),
       topology: shop(bigs(4), true),
@@ -169,7 +169,7 @@ export const tailLatency: Lesson = {
   build: {
     task: (
       <>
-        <b>The job.</b> Peak <b>4,800 req/s</b>, wobbling up to <b>5,280</b>. Keep the slowest 5% of replies under <b>{MAX_P95} ms</b> (p95), even after
+        <b>The job.</b> Peak <b>4,800 req/s</b>, wobbling up to <b>5,280</b>. Keep the p95 under <b>{MAX_P95} ms</b> (all but the slowest 5% of replies), even after
         one server turns slow, and failed requests under <b>2%</b>, within <b>${BUDGET}/month</b>.
       </>
     ),
@@ -264,18 +264,18 @@ export const tailLatency: Lesson = {
       q: <>4 servers share traffic evenly. One adds <b>400 ms</b> to every answer. Does the p95 notice?</>,
       options: [
         { text: 'No: one server in four is a small part', why: 'It’s 25% of requests, far more than the 5% the p95 ignores.' },
-        { text: 'Yes: 25% of replies are slow, so the p95 lands in the slow part', correct: true, why: 'Anything slower than 5% of replies shows up in the p95.' },
-        { text: 'Only the average notices', why: 'The average moves a little; the p95 jumps.' },
+        { text: 'Yes: 25% of replies are slow, so the p95 lands in the slow part', correct: true, why: 'Any slow share bigger than 5% shows up in the p95.' },
+        { text: 'Only the average notices', why: 'The average rises too, but the p95 jumps much more (about 110 → 490 ms).' },
         { text: 'Only if the server crashes', why: 'Slow is enough: its replies are in the sorted list.' },
       ],
     },
     {
       tag: '+ more servers',
-      q: <>How many equal servers would hide one slow server <b>inside</b> the 5% the p95 ignores?</>,
+      q: <>What’s the fewest equal servers that would hide one slow server <b>inside</b> the 5% the p95 ignores?</>,
       options: [
         { text: '5', why: 'One in 5 is 20%, still in the p95.' },
         { text: '10', why: 'One in 10 is 10%, still more than 5%.' },
-        { text: '20', correct: true, why: 'One in 20 is exactly 5%. The p95 would look fine, though the p99 wouldn’t.' },
+        { text: '20', correct: true, why: 'One in 20 is exactly 5%, right on the edge: the p95 just barely misses it, and the p99 still sees it.' },
         { text: '100', why: 'That also hides it, but 20 is enough for the p95.' },
       ],
     },
@@ -295,7 +295,7 @@ export const tailLatency: Lesson = {
       options: [
         { text: 'Fine: 2 servers are enough', why: '2 × 2,000 = 4,000, short of 5,280.' },
         { text: 'The other two are overloaded, so requests queue and the tail comes back, or worse, they fail', correct: true, why: 'Ejection is like a crash: you need a spare to absorb it.' },
-        { text: 'The balancer keeps the slow server to be safe', why: 'It has no way to know you didn’t plan for a spare.' },
+        { text: 'The balancer keeps the slow server to be safe', why: 'Ejection doesn’t check whether the rest have room.' },
         { text: 'The slow server speeds up', why: 'Ejecting it doesn’t fix its disk.' },
       ],
     },
@@ -303,10 +303,10 @@ export const tailLatency: Lesson = {
       tag: '+ p99',
       q: <>With 20 servers, one slow server gets <b>5%</b> of requests. Your boss now asks for a <b>p99</b> target. What happens?</>,
       options: [
-        { text: 'Nothing: 5% is hidden', why: 'The p99 only ignores the slowest 1%; 5% slow replies are well inside it.' },
+        { text: 'Nothing: 5% is hidden', why: 'The p99 ignores only the slowest 1%; 5% of replies are slow, so the p99 lands among them.' },
         { text: 'The slow server shows up again: the p99 lands in its 5%', correct: true, why: 'Tighter percentiles see smaller slow parts.' },
         { text: 'The p99 is always lower than the p95', why: 'It’s always at least as high: it looks further into the slow end.' },
-        { text: 'You need 20 more servers', why: 'Ejecting the slow one is cheaper than diluting it.' },
+        { text: 'You need 20 more servers', why: 'Hiding it from the p99 would take 100 servers (80 more); ejecting is far cheaper.' },
       ],
     },
   ],

@@ -57,6 +57,9 @@ export interface NodeSpec {
   writeTo?: NodeId
   /** Servers: most requests that may be in progress at once, counting the ones still waiting on a part further down. A full pool turns every new request away. */
   pool?: number
+  /** Servers at the end of a chain: remember each request's key, so an attempt of a request already carried out gets the saved answer at once
+   *  instead of being done again (an idempotency key). */
+  dedupe?: boolean
   /** Servers: give up on a forwarded request after this long (s). Its pool slot is freed and the circuit breaker counts a failure. */
   callTimeoutS?: number
   /** Servers: a circuit breaker on forwarded requests. A call still unanswered after `slowS` seconds counts as a failure (the caller keeps
@@ -130,6 +133,8 @@ export interface Dot {
   tries?: number
   /** the pool slot a calling server holds for this request while it waits for the answer */
   hold?: Hold
+  /** an earlier attempt of this request was already carried out (the shopper gave up waiting and tried again) */
+  done?: boolean
 }
 
 /** A calling server's claim on one forwarded request. `dead`: the caller gave up and already counted it as failed. */
@@ -169,14 +174,16 @@ export interface ServerState {
   /** most dots that may wait in the queue */
   qmax: number
   /** waiting dots: when each joined the queue, and its time spent at earlier parts */
-  queue: { enq: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold }[]
-  busy: { enq: number; end: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold } | null
+  queue: { enq: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold; done?: boolean }[]
+  busy: { enq: number; end: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold; done?: boolean } | null
   /** extra seconds each answer is held back (see the 'lag' event) */
   lag: number
   /** when the current lag started */
   lagAt: number
   /** answers held back by the lag, with the reply time they will show when released */
-  lagging: { end: number; total: number; client: Client; write: boolean; tries: number; hold?: Hold }[]
+  lagging: { end: number; total: number; client: Client; write: boolean; tries: number; hold?: Hold; done?: boolean }[]
+  /** when this server last did a write a second time (see `dedupe`) */
+  lastDup: number
   /** circuit breaker state (only used when the spec has a breaker) */
   guard: BreakerState
   freeAt: number
@@ -269,7 +276,7 @@ export interface World {
   /** server-seconds the autoscaler's extra servers have been switched on (what the cloud bills by the minute) */
   spareSec: number
   /** cumulative dots served / dropped since the world was created */
-  counters: { served: number; dropped: number; waitSum: number; lost: number }
+  counters: { served: number; dropped: number; waitSum: number; lost: number; dup: number }
   /** every shopper reply time (s) in this world, only kept when a run grades the slowest 5% */
   waits: number[] | null
   /** when recent shopper requests were answered (only kept when some database has copies) */
@@ -288,7 +295,7 @@ export interface World {
   writeShare: number
   writeCredit: number
   /** shopper requests waiting to be tried again */
-  retries: { at: number; tries: number; acc: number; write: boolean }[]
+  retries: { at: number; tries: number; acc: number; write: boolean; done?: boolean }[]
   retriesSent: number
   /** times of new shopper requests and of scheduled retries in the last second (for the retry budget) */
   recentNew: number[]

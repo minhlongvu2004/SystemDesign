@@ -23,11 +23,11 @@ export function nextHop(w: World, id: NodeId): NodeId | null {
 }
 
 /** Send a request dot from one node's right edge to another node's left edge. */
-export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper', write = false, tries = 0, hold?: Hold): void {
+export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: string, jitterY = 0, acc = 0, client: Client = 'shopper', write = false, tries = 0, hold?: Hold, done?: boolean): void {
   const a = w.pos[fromId], b = w.pos[toId]
   const from = { x: a.x + EDGE[w.specs[fromId].kind], y: a.y + jitterY }
   const to = { x: b.x - EDGE[w.specs[toId].kind], y: b.y }
-  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client, write, tries, hold })
+  w.dots.push({ from, to, t: 0, dur: travel(from, to), color, kind: 'request', target: toId, source: fromId, acc: acc + (w.specs[toId].netMs ?? 0) / 1000, client, write, tries, hold, ...(done ? { done } : {}) })
 }
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */
@@ -89,7 +89,7 @@ export function serverOn(w: World, id: NodeId): boolean {
 export const RETRY_COLOR = '#f59e0b'
 
 /** A server turned a request away: a shopper may try again later (see NodeSpec.retry); otherwise it fails. */
-export function retryOrDrop(w: World, at: Vec, serverId: NodeId, dot: Pick<Dot, 'acc' | 'tries' | 'write' | 'client'>): void {
+export function retryOrDrop(w: World, at: Vec, serverId: NodeId, dot: Pick<Dot, 'acc' | 'tries' | 'write' | 'client' | 'done'>): void {
   const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
   const r = shop?.retry, tries = dot.tries ?? 0
   if (!r || (dot.client ?? 'shopper') !== 'shopper' || tries >= r.max) return recordDrop(w, at, serverId, dot.client ?? 'shopper')
@@ -105,7 +105,7 @@ export function retryOrDrop(w: World, at: Vec, serverId: NodeId, dot: Pick<Dot, 
   let delay = r.delayS * (r.backoff ? 2 ** tries : 1)
   if (r.jitter) delay *= 0.5 + w.rng.next()
   // the timeout is per attempt, so a retry starts its clock again (its reply time counts only this last attempt)
-  w.retries.push({ at: w.now + delay, tries: tries + 1, acc: 0, write: dot.write === true })
+  w.retries.push({ at: w.now + delay, tries: tries + 1, acc: 0, write: dot.write === true, ...(dot.done ? { done: true } : {}) })
   w.falling.push({ x: at.x, y: at.y, vx: -20 - w.rng.next() * 30, vy: -40, life: 0.6, retry: true })
 }
 

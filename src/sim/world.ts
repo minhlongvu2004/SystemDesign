@@ -16,7 +16,7 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
   for (const n of t.nodes) if (n.autoscale) (n.to ?? []).slice(n.autoscale.min).forEach(id => { const s = nodes[id]; if (s?.kind === 'server') s.bootAt = null })
   return {
     now: 0, rng: createRng(seed), topology: t, specs, pos: layout(t), nodes,
-    dots: [], falling: [], events: [], spareSec: 0, counters: { served: 0, dropped: 0, waitSum: 0, lost: 0 },
+    dots: [], falling: [], events: [], spareSec: 0, counters: { served: 0, dropped: 0, waitSum: 0, lost: 0, dup: 0 },
     waits: null,
     recentServes: t.nodes.some(n => n.copies?.length) ? [] : null,
     traffic: 0, nextSpawn: Infinity, scheduled: [...scheduled].sort((a, b) => a.at - b.at),
@@ -156,7 +156,7 @@ export function stepWorld(w: World): void {
         const target = shop ? nextHop(w, shop.id) : null
         if (!shop || !target) { recordDrop(w, w.pos[shop?.id ?? Object.keys(w.pos)[0]]); continue }
         w.retriesSent++
-        sendRequest(w, shop.id, target, RETRY_COLOR, (w.rng.next() - 0.5) * 18, r.acc, 'shopper', r.write, r.tries)
+        sendRequest(w, shop.id, target, RETRY_COLOR, (w.rng.next() - 0.5) * 18, r.acc, 'shopper', r.write, r.tries, undefined, r.done)
       }
     }
   }
