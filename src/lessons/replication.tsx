@@ -8,7 +8,7 @@ const BUDGET = 400
 const MAX_MS = 180
 const NEAR = { price: 150, netMs: 4, lagS: 0.5 }
 const FAR = { price: 200, netMs: 70, lagS: 1.5 }
-/** in a region outage, losing up to this many orders (about two seconds) is accepted */
+/** in a region outage, losing up to this many orders (about 2.5 seconds) is accepted */
 const REGION_MAX_LOST = 5000
 
 type Mode = 'async' | 'sync'
@@ -53,7 +53,7 @@ const hidden: TrafficCase[] = [
   { name: 'Evening orders', desc: '2,000 orders/s, wobbling up to 2,200', need: 2200, at: peak, dur: 6, from: 1.5 },
   { name: 'Main database crashes', desc: 'the main database crashes at peak (measured after the switch)', need: 2200, at: peak, dur: 11, from: 5, events: [kill(3, 'db')] },
   {
-    name: 'Region goes dark', desc: 'the whole region loses power: main database and zone copy (up to 5,000 lost orders and slower replies allowed)', need: 2200, at: peak, dur: 11, from: 5,
+    name: 'Region goes dark', desc: 'the whole region goes dark: main database and zone copy (up to 5,000 lost orders and slower replies allowed)', need: 2200, at: peak, dur: 11, from: 5,
     events: [kill(3, 'near'), kill(3, 'db')], maxLost: REGION_MAX_LOST, maxMs: null,
   },
 ]
@@ -134,8 +134,8 @@ export const replication: Lesson = {
       title: 'Sync: wait for the copy',
       text: (
         <>
-          A <b>sync</b> copy must have the order <b>before</b> the shopper hears “confirmed”. Nothing is ever lost when the main database dies. The
-          price: every order waits for the trip to the copy. In another zone of the same region, that adds about 20 ms here, mostly the copy’s own work.
+          A <b>sync</b> copy must have the order <b>before</b> the shopper hears “confirmed”. No confirmed order is lost when the main database dies, as long as
+          the sync copy takes over. The price: every order waits for the trip, and if the copy stalls, orders stall too. In another zone of the same region, that adds about 20 ms here, mostly the copy’s own work (in real clouds, often just a few ms).
         </>
       ),
       topology: shop({ near: 'sync' }),
@@ -147,7 +147,7 @@ export const replication: Lesson = {
       title: 'When a whole region goes dark',
       text: (
         <>
-          Zones are separate buildings, but a <b>region</b> is one city. A storm or a power failure can take out every zone at once: the main
+          Zones are separate buildings, but a <b>region</b> is one city. A big disaster, a bad software rollout or a network failure can take out every zone at once: the main
           database <b>and</b> its zone copy. To survive that, a copy has to live in another region.
         </>
       ),
@@ -160,7 +160,7 @@ export const replication: Lesson = {
       title: 'Far away costs time',
       text: (
         <>
-          Another region is about <b>{FAR.netMs} ms</b> away. A sync copy there loses nothing, even in a region outage, but every single order now
+          A region across the country is about <b>{FAR.netMs} ms</b> away. A sync copy there loses nothing, even in a region outage, but every single order now
           waits about 90 ms longer: the trip, plus the copy’s own work. An async copy there keeps orders fast, and loses only its last second or two in a disaster.
         </>
       ),
@@ -173,8 +173,8 @@ export const replication: Lesson = {
       title: 'Recap',
       text: (
         <>
-          <b>Async</b> copies are fast but behind; <b>sync</b> copies lose nothing but make every write wait. How much you can afford to lose is
-          called your <b>recovery point objective</b> (RPO). A common mix: a sync copy nearby for crashes, and an async copy far away for
+          <b>Async</b> copies are fast but behind; <b>sync</b> copies lose nothing but make every write wait. How much recent data you can afford to lose, measured in time (say,
+          the last 2 seconds), is your <b>recovery point objective</b> (RPO); a sync copy gives an RPO of zero. A common mix: a sync copy nearby for crashes, and an async copy far away for
           disasters.
         </>
       ),
@@ -189,7 +189,7 @@ export const replication: Lesson = {
     task: (
       <>
         <b>The job.</b> Peak <b>2,000 orders/s</b>, wobbling up to <b>2,200</b>, confirmed in under <b>{MAX_MS} ms</b> on average. When the main
-        database crashes, lose <b>no</b> confirmed orders. When the whole region goes dark, lose at most <b>{fmt(REGION_MAX_LOST)}</b>. Keep failed
+        database crashes, lose <b>no</b> confirmed orders. When the whole region goes dark, lose at most <b>{fmt(REGION_MAX_LOST)}</b> (slower replies are fine then). Keep failed
         requests under <b>2%</b>, within <b>${BUDGET}/month</b>.
       </>
     ),
@@ -259,7 +259,7 @@ export const replication: Lesson = {
       },
       {
         id: 'cost', label: 'Monthly cost, sync region copy alone', formula: '$200', unit: '$', answer: 200, accept: v => v === 200,
-        hint: () => 'One copy, in another region.', note: 'Cheaper than sync zone + async region ($350), but every order is about 90 ms slower ✓',
+        hint: () => 'One copy, in another region.', note: 'Both pass: this one pays in time (every order ~90 ms slower), the zone + region mix ($350) pays in money ✓',
       },
     ],
     plan: { near: false, far: true, farMode: 'sync' },
@@ -319,7 +319,7 @@ export const replication: Lesson = {
     },
     {
       tag: '+ a tight limit',
-      q: <>Your limit drops to <b>120 ms</b> per order. Which setup loses nothing in a crash and survives a region outage?</>,
+      q: <>Your limit drops to <b>120 ms</b> per order. Which setup loses nothing in a crash, and stays up in a region outage (a second or two of loss is fine)?</>,
       options: [
         { text: 'A sync region copy', why: 'About 170 ms: over the new limit.' },
         { text: 'A sync zone copy plus an async region copy', correct: true, why: 'Orders take about 100 ms; a crash loses nothing; a region outage loses a second or two.' },

@@ -47,7 +47,7 @@ export const server: BlockBehavior = {
       service: REQ_PER_DOT / capacity,
       qmax: Math.round((TIMEOUT_S * capacity) / REQ_PER_DOT),
       queue: [], busy: null, freeAt: 0, inflight: 0, util: 0, bootAt: 0,
-      lag: 0, lagging: [], guard: { state: 'closed', fails: [], openedAt: -9, trial: false, trialAt: -9 },
+      lag: 0, lagAt: 0, lagging: [], guard: { state: 'closed', fails: [], openedAt: -9, trial: false, trialAt: -9 },
       alive: true, killedAt: null, detected: false, lastDrop: -9, lastServe: -9,
     }
   },

@@ -91,7 +91,7 @@ export function LessonPage(props: LessonPageProps) {
       </div>
       <div className="lesson-body">
         <div className="lesson-main">
-          <SimPanel sim={sim} label={SIM_LABELS[state.stage]} showChart={state.stage === 3} replacement={state.stage === 5 ? <QuizPanel {...stageProps} /> : undefined} />
+          <SimPanel sim={sim} showP95={lesson.submit.maxP95 != null} label={SIM_LABELS[state.stage]} showChart={state.stage === 3} replacement={state.stage === 5 ? <QuizPanel {...stageProps} /> : undefined} />
           <div className="stepper" role="tablist" aria-label="Lesson parts">
             {TAB_NAMES.map((name, i) => {
               const done = state.partsDone[i] && i !== state.stage

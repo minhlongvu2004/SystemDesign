@@ -21,6 +21,8 @@ export interface NodeSpec {
   rule?: BalanceRule
   /** Balancers with rule 'key': drawn as a load balancer with sticky sessions (each shopper always goes back to the same server). Drawing only. */
   sticky?: boolean
+  /** Balancers: stop sending to a server whose answers are being held back (see the 'lag' event) once a health check notices, like a dead one. */
+  ejectSlow?: boolean
   /** Balancers: switch servers in `to` on as needed. The first `min` are always on; each new one takes `bootS` seconds to start.
    *  Every half second it aims for (total busyness, averaged over ~2 s, ÷ target) servers. */
   autoscale?: { min: number; target: number; bootS: number }
@@ -102,6 +104,8 @@ export interface LiveStats {
   dropPct: number
   /** average reply time, or null when nothing was served */
   ms: number | null
+  /** reply time that 95% of answered requests beat (ms), or null when nothing was served */
+  p95?: number | null
 }
 
 export interface Dot {
@@ -169,6 +173,8 @@ export interface ServerState {
   busy: { enq: number; end: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold } | null
   /** extra seconds each answer is held back (see the 'lag' event) */
   lag: number
+  /** when the current lag started */
+  lagAt: number
   /** answers held back by the lag, with the reply time they will show when released */
   lagging: { end: number; total: number; client: Client; write: boolean; tries: number; hold?: Hold }[]
   /** circuit breaker state (only used when the spec has a breaker) */
@@ -264,6 +270,8 @@ export interface World {
   spareSec: number
   /** cumulative dots served / dropped since the world was created */
   counters: { served: number; dropped: number; waitSum: number; lost: number }
+  /** every shopper reply time (s) in this world, only kept when a run grades the slowest 5% */
+  waits: number[] | null
   /** when recent shopper requests were answered (only kept when some database has copies) */
   recentServes: number[] | null
   /** current requests per second */

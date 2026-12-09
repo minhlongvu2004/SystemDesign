@@ -23,11 +23,11 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
   // what the cheapest passing design costs: one run of it, only once the learner has passed
   const bestTotal = useMemo(() => {
     if (!accepted || !s.best) return null
-    const run = gradeAll({ mode: 'submit', cases: s.cases, topology: b.topology(s.best), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs, maxLost: s.maxLost })
+    const run = gradeAll({ mode: 'submit', cases: s.cases, topology: b.topology(s.best), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs, maxLost: s.maxLost, maxP95: s.maxP95 })
     return designCost(b.parts, s.best) + (s.bill ? s.bill.extra(s.best, run.results) : 0)
   }, [accepted]) // eslint-disable-line react-hooks/exhaustive-deps -- depends only on the lesson and on passing
 
-  const begin = () => startRun({ mode: 'submit', cases: s.cases, topology: b.topology(d), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs, maxLost: s.maxLost })
+  const begin = () => startRun({ mode: 'submit', cases: s.cases, topology: b.topology(d), seed: s.seed, maxFailPct: s.maxFailPct, maxMs: s.maxMs, maxLost: s.maxLost, maxP95: s.maxP95 })
 
   useEffect(() => {
     if (state.submitRequested) {
@@ -56,7 +56,7 @@ export function SubmitStage({ lesson, state, dispatch, sim, next, go, onAccepted
       <h2>4 · Submit</h2>
       <p className="muted">Your design: {b.describe(d)}</p>
       {!r && <button className="btn go" disabled={b.isEmpty(d) || cost > b.budget} onClick={begin}>Submit ▶</button>}
-      {r && <CaseList cases={s.cases} results={r.results} running={r.done ? null : r.index} hidden showMs={s.maxMs != null} />}
+      {r && <CaseList cases={s.cases} results={r.results} running={r.done ? null : r.index} hidden showMs={s.maxMs != null} showP95={s.maxP95 != null} />}
       {r && !r.done && (
         <div className="row">
           <p className="muted" role="status">Running case {r.index + 1} of {s.cases.length}: {s.cases[r.index].name}…</p>
@@ -122,6 +122,7 @@ function failReason(s: Lesson['submit'], c: TrafficCase, x: CaseResult): string 
   if (x.failPct >= (c.maxFailPct ?? s.maxFailPct) || x.served === 0) why.push(`${(x.failPct * 100).toFixed(0)}% of requests dropped`)
   const maxMs = c.maxMs === null ? undefined : (c.maxMs ?? s.maxMs)
   if (maxMs != null && (x.ms == null || x.ms > maxMs)) why.push(x.ms == null ? 'nothing was answered' : `replies averaged ${Math.round(x.ms)} ms, over ${maxMs} ms`)
+  if (s.maxP95 != null && (x.p95 == null || x.p95 > s.maxP95)) why.push(x.p95 == null ? 'nothing was answered' : `the slowest 5% took ${Math.round(x.p95)} ms or more, over ${s.maxP95} ms`)
   const maxLost = c.maxLost ?? s.maxLost
   if (maxLost != null && (x.lost ?? 0) > maxLost) why.push(`${(x.lost ?? 0).toLocaleString('en-US')} requests were confirmed, then lost${maxLost ? ` (at most ${maxLost.toLocaleString('en-US')} allowed)` : ''}`)
   return why.length ? why.join(', and ') : `${(x.failPct * 100).toFixed(0)}% of requests dropped`

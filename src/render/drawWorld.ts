@@ -4,6 +4,7 @@ import { EDGE } from '../sim/layout'
 import type { BalancerState, CacheState, LimiterState, NodeSpec, QueueState, ServerState, World } from '../sim/types'
 import { nextHop, poolUsed } from '../sim/ops'
 import { hitRateNow } from '../sim/blocks/cache'
+import { ejected } from '../sim/blocks/balancer'
 import type { Mood } from './mood'
 import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
 import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, QUEUE_CARD, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
@@ -81,10 +82,11 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
       const x0 = a.x + EDGE[n.kind] + (n.kind === 'shoppers' ? 9 : -4), x1 = b.x - EDGE[w.specs[id].kind] + (target.kind === 'balancer' ? 4 : 0)
       if (n.kind === 'balancer' && target.kind === 'server') {
         const hot = w.now - target.lastDrop < 0.6
-        ctx.setLineDash(target.detected ? [5, 5] : [])
-        line(ctx, target.detected || hot ? LINK_BAD : LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.bezierCurveTo(x0 + 82, a.y, x1 - 90, b.y, x1, b.y) })
+        const out = target.detected || ejected(w, n.id, id)
+        ctx.setLineDash(out ? [5, 5] : [])
+        line(ctx, out || hot ? LINK_BAD : LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.bezierCurveTo(x0 + 82, a.y, x1 - 90, b.y, x1, b.y) })
         ctx.setLineDash([])
-        if (target.detected) text(ctx, 'health check ✖', (x0 + x1) / 2 + 20, (a.y + b.y) / 2 + 14, '600 11px Inter', '#dc2626')
+        if (out) text(ctx, target.detected ? 'health check ✖' : 'too slow ✖', (x0 + x1) / 2 + 20, (a.y + b.y) / 2 + 14, '600 11px Inter', '#dc2626')
       } else {
         const failover = (n.to?.length ?? 0) > 1 && n.kind !== 'balancer'
         const live = !failover || nextHop(w, n.id) === id

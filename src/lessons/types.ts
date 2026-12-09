@@ -85,6 +85,8 @@ export interface Lesson {
     maxMs?: number
     /** if set, a case also fails when more requests than this were answered and then lost (a database died before copying them) */
     maxLost?: number
+    /** if set, a case also fails when the slowest 5% of replies take longer than this (ms); the live panel then shows the p95 too */
+    maxP95?: number
     seed: number
     hint(d: Design, failedAt: number, r: CaseResult): ReactNode
     /** a monthly cost only the run can show (e.g. servers billed by the minute); it counts against the budget with the design's price */

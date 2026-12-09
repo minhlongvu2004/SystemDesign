@@ -17,6 +17,7 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
   return {
     now: 0, rng: createRng(seed), topology: t, specs, pos: layout(t), nodes,
     dots: [], falling: [], events: [], spareSec: 0, counters: { served: 0, dropped: 0, waitSum: 0, lost: 0 },
+    waits: null,
     recentServes: t.nodes.some(n => n.copies?.length) ? [] : null,
     traffic: 0, nextSpawn: Infinity, scheduled: [...scheduled].sort((a, b) => a.at - b.at),
     botTraffic: 0, botClients: 1, nextBotSpawn: Infinity,
@@ -87,7 +88,7 @@ function fire(w: World, e: CaseEvent): void {
   if (e.kind === 'kill') return killNode(w, e.node)
   if (e.kind === 'lag') {
     const s = w.nodes[e.node]
-    if (s?.kind === 'server') s.lag = e.s
+    if (s?.kind === 'server') { s.lag = e.s; s.lagAt = w.now }
     return
   }
   if (e.kind === 'flush') {
@@ -186,13 +187,22 @@ export function stepWorld(w: World): void {
 
 export function liveStats(w: World): LiveStats {
   let sv = 0, dr = 0, wait = 0
+  const waits: number[] = []
   for (const e of w.events) {
-    if (e.type === 'serve') { sv++; wait += e.wait } else dr++
+    if (e.type === 'serve') { sv++; wait += e.wait; waits.push(e.wait) } else dr++
   }
   return {
     served: sv * REQ_PER_DOT,
     dropped: dr * REQ_PER_DOT,
     dropPct: sv + dr ? dr / (sv + dr) : 0,
     ms: sv ? (wait / sv) * 1000 + NET_MS : null,
+    p95: p95Ms(waits),
   }
+}
+
+/** The reply time (ms) that 95% of these waits (s) beat, network time included. */
+export function p95Ms(waits: number[]): number | null {
+  if (!waits.length) return null
+  const sorted = [...waits].sort((a, b) => a - b)
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] * 1000 + NET_MS
 }

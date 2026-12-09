@@ -1,7 +1,14 @@
 import type { BlockBehavior } from './index'
 import { recordDrop, sendRequest, serverOn } from '../ops'
 import { STEP } from '../constants'
+import { HEALTH_DETECT_S } from '../constants'
 import type { BalancerState, NodeId, ServerState, World } from '../types'
+
+/** A balancer with ejectSlow has noticed this server's answers are being held back, and skips it. */
+export function ejected(w: World, balancerId: NodeId, id: NodeId): boolean {
+  const s = w.nodes[id]
+  return !!w.specs[balancerId]?.ejectSlow && s?.kind === 'server' && s.lag > 0 && w.now - s.lagAt > HEALTH_DETECT_S
+}
 
 /** Work waiting at (or heading to) a server, in seconds. */
 function load(s: ServerState): number {
@@ -14,7 +21,7 @@ export function pickTarget(w: World, balancerId: NodeId): NodeId | null {
   const spec = w.specs[balancerId]
   const ids = (spec.to ?? []).filter(id => {
     const s = w.nodes[id]
-    return s && s.kind === 'server' && !s.detected && serverOn(w, id)
+    return s && s.kind === 'server' && !s.detected && serverOn(w, id) && !ejected(w, balancerId, id)
   })
   if (spec.rule === 'key') {
     // each target owns a fixed slice of the data: pick by share, never re-route

@@ -8,10 +8,12 @@ interface Props {
   hidden: boolean
   /** also show each case's average reply time */
   showMs?: boolean
+  /** also show the reply time the fastest 95% beat */
+  showP95?: boolean
 }
 
 /** One row per test case: ✓ passed, ✗ failed, ▶ running, 🔒 hidden and not run yet. */
-export function CaseList({ cases, results, running, hidden, showMs }: Props) {
+export function CaseList({ cases, results, running, hidden, showMs, showP95 }: Props) {
   return (
     <div className="cases">
       {cases.map((c, i) => {
@@ -25,7 +27,7 @@ export function CaseList({ cases, results, running, hidden, showMs }: Props) {
           <div key={i} className={`case ${cls}`}>
             <span className="st" aria-hidden="true">{st}</span>
             <span>{label}</span>
-            <span className="pct">{r ? `${(r.failPct * 100).toFixed(1)}% failed${showMs && r.ms != null ? ` · ${Math.round(r.ms)} ms` : ''}${r.lost ? ` · ${r.lost.toLocaleString('en-US')} lost after confirming` : ''}` : ''}</span>
+            <span className="pct">{r ? `${(r.failPct * 100).toFixed(1)}% failed${showMs && r.ms != null ? ` · ${Math.round(r.ms)} ms` : ''}${showP95 && r.p95 != null ? ` · p95 ${Math.round(r.p95)} ms` : ''}${r.lost ? ` · ${r.lost.toLocaleString('en-US')} lost after confirming` : ''}` : ''}</span>
             <span className="sr-only">{status}</span>
           </div>
         )

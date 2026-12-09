@@ -1,5 +1,5 @@
 import { NET_MS, REQ_PER_DOT, STEP } from './constants'
-import { createWorld, setBots, setTraffic, stepWorld } from './world'
+import { createWorld, p95Ms, setBots, setTraffic, stepWorld } from './world'
 import type { CaseEvent, Topology, World } from './types'
 
 export interface TrafficCase {
@@ -39,6 +39,8 @@ export interface CaseResult {
   spareSec: number
   /** requests answered and then lost when a database died before copying them, over the whole case */
   lost?: number
+  /** reply time 95% of requests beat while measuring (ms); only when the run grades it */
+  p95?: number | null
 }
 
 export interface RunOptions {
@@ -51,6 +53,8 @@ export interface RunOptions {
   maxMs?: number
   /** if set, a case also fails when more requests than this were answered and then lost */
   maxLost?: number
+  /** if set, a case also fails when the slowest 5% of replies take longer than this (ms) */
+  maxP95?: number
 }
 
 export interface Run {
@@ -64,6 +68,8 @@ export interface Run {
   accepted: boolean
   /** counters at the moment measuring started in the current case */
   mark: { served: number; dropped: number; waitSum: number; lost: number } | null
+  /** how many reply times were already recorded when measuring started */
+  waitMark: number
 }
 
 function freshWorld(o: RunOptions, i: number): World {
@@ -72,13 +78,14 @@ function freshWorld(o: RunOptions, i: number): World {
   if (c?.bots) setBots(w, c.bots.rate, c.bots.clients)
   if (c?.perShopper) w.shopperPerClient = c.perShopper
   if (c?.writeShare != null) w.writeShare = c.writeShare
+  if (o.maxP95 != null) w.waits = []
   return w
 }
 
 export function startRun(opts: RunOptions): Run {
   return {
     opts, index: 0, elapsed: 0, world: freshWorld(opts, 0), results: [],
-    done: opts.cases.length === 0, failedAt: null, accepted: false, mark: null,
+    done: opts.cases.length === 0, failedAt: null, accepted: false, mark: null, waitMark: 0,
   }
 }
 
@@ -89,7 +96,7 @@ export function stepRun(r: Run): void {
   setTraffic(r.world, c.at(r.elapsed))
   stepWorld(r.world)
   r.elapsed += STEP
-  if (!r.mark && r.elapsed >= c.from) r.mark = { ...r.world.counters }
+  if (!r.mark && r.elapsed >= c.from) { r.mark = { ...r.world.counters }; r.waitMark = r.world.waits?.length ?? 0 }
   if (r.elapsed < c.dur) return
 
   const m = r.mark ?? { served: 0, dropped: 0, waitSum: 0, lost: 0 }
@@ -102,8 +109,10 @@ export function stepRun(r: Run): void {
   // lost requests count over the whole case: a database usually dies before measuring starts
   const lost = r.world.counters.lost * REQ_PER_DOT
   const maxLost = c.maxLost ?? r.opts.maxLost
-  const pass = failPct < (c.maxFailPct ?? r.opts.maxFailPct) && served > 0 && !slow && (maxLost == null || lost <= maxLost)
-  r.results.push({ pass, failPct, ms, served, dropped, spareSec: r.world.spareSec, ...(r.world.recentServes ? { lost } : {}) })
+  const p95 = r.world.waits ? p95Ms(r.world.waits.slice(r.waitMark)) : undefined
+  const slowTail = r.opts.maxP95 != null && (p95 == null || p95 > r.opts.maxP95)
+  const pass = failPct < (c.maxFailPct ?? r.opts.maxFailPct) && served > 0 && !slow && !slowTail && (maxLost == null || lost <= maxLost)
+  r.results.push({ pass, failPct, ms, served, dropped, spareSec: r.world.spareSec, ...(r.world.recentServes ? { lost } : {}), ...(p95 !== undefined ? { p95 } : {}) })
 
   if (!pass && r.opts.mode === 'submit') {
     r.done = true
@@ -118,6 +127,7 @@ export function stepRun(r: Run): void {
   r.index++
   r.elapsed = 0
   r.mark = null
+  r.waitMark = 0
   r.world = freshWorld(r.opts, r.index)
 }
 

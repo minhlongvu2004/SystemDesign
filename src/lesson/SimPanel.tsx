@@ -9,9 +9,11 @@ interface Props {
   showChart: boolean
   /** when given, replaces the canvas (used by the quick check) */
   replacement?: ReactNode
+  /** show the slowest-5% reply time (p95) as the main response figure */
+  showP95?: boolean
 }
 
-export function SimPanel({ sim, label, showChart, replacement }: Props) {
+export function SimPanel({ sim, label, showChart, replacement, showP95 }: Props) {
   const { stats } = sim
   const failCls = stats.dropPct > 0.02 ? 'bad' : stats.served ? 'ok' : ''
   return (
@@ -29,7 +31,11 @@ export function SimPanel({ sim, label, showChart, replacement }: Props) {
           <div className="m"><b>{fmt(sim.traffic)}</b><span>req/s in</span></div>
           <div className="m"><b>{fmt(stats.served)}</b><span>served/s</span></div>
           <div className={`m ${failCls}`}><b>{(stats.dropPct * 100).toFixed(0)}%</b><span>failed</span></div>
-          <div className={`m ${stats.ms != null && stats.ms > 400 ? 'bad' : ''}`}><b>{stats.ms == null ? '–' : fmt(stats.ms) + ' ms'}</b><span>response</span></div>
+          {showP95 ? (
+            <div className="m"><b>{stats.p95 == null ? '–' : fmt(stats.p95) + ' ms'}</b><span>p95 · avg {stats.ms == null ? '–' : fmt(stats.ms)} ms</span></div>
+          ) : (
+            <div className={`m ${stats.ms != null && stats.ms > 400 ? 'bad' : ''}`}><b>{stats.ms == null ? '–' : fmt(stats.ms) + ' ms'}</b><span>response</span></div>
+          )}
         </div>
       )}
       <div className="chartWrap" style={{ display: showChart && !replacement ? 'block' : 'none' }}>
