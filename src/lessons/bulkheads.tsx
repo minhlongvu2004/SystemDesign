@@ -15,8 +15,8 @@ const CHECKOUTS = 300
 const NAMES = 'ABCDEFGHIJ'
 
 const parts: PartDef[] = [
-  { type: 'count', id: 'browse', icon: '🖥', label: 'Server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s · browsing (or everything, if shared)`, price: PRICE, max: 8 },
-  { type: 'count', id: 'checkout', icon: '💳', label: 'Checkout-only server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s · only used with a bulkhead (billed either way)`, price: PRICE, max: 3 },
+  { type: 'count', id: 'browse', icon: '🖥', label: 'Server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s · browsing (or everything, if shared)`, price: PRICE, max: 6 },
+  { type: 'count', id: 'checkout', icon: '💳', label: 'Checkout-only server', spec: `$${PRICE}/mo · ~${fmt(CAP)} req/s · only used with a bulkhead (billed either way)`, price: PRICE, max: 2 },
   { type: 'choice', id: 'split', label: 'Who serves checkouts', options: [{ value: 'shared', label: 'Any server: one shared group' }, { value: 'bulkhead', label: 'Checkout-only servers (a bulkhead)' }] },
 ]
 
@@ -26,16 +26,23 @@ interface Shape { browse: number; checkout: number; split: boolean }
 function shop(o: Shape, checkoutShare = CHECKOUTS / NORMAL): Topology {
   const b = Array.from({ length: o.browse }, (_, i) => `b${i}`)
   const c = Array.from({ length: o.split ? o.checkout : 0 }, (_, i) => `c${i}`)
-  const server = (id: string, i: number, label: string): NodeSpec => ({ id, kind: 'server', col: 3, label, capacity: CAP, color: SERVER_COLORS[i % SERVER_COLORS.length] })
+  // one column of servers: browsing on top, checkouts below, with a little extra room between the two groups
+  const n = b.length + c.length, groupGap = c.length ? 22 : 0
+  const gap = n > 1 ? Math.min(62, (370 - groupGap) / (n - 1)) : 0
+  const top = 210 - ((n - 1) * gap + groupGap) / 2
+  const yOf = (i: number) => top + i * gap + (i >= b.length ? groupGap : 0)
+  const mid = (from: number, to: number) => (yOf(from) + yOf(to - 1)) / 2
+  const server = (id: string, i: number, label: string): NodeSpec => ({ id, kind: 'server', col: 3, label, capacity: CAP, color: SERVER_COLORS[i % SERVER_COLORS.length], y: yOf(i) })
+  const browseY = b.length ? mid(0, b.length) : 150
   const nodes: NodeSpec[] = [
     { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['gw'], writeShare: checkoutShare },
     o.split
       ? { id: 'gw', kind: 'server', col: 1, label: 'Gateway', capacity: 20000, color: '#64748b', to: ['lb'], writeTo: 'lb2' }
       : { id: 'gw', kind: 'server', col: 1, label: 'Gateway', capacity: 20000, color: '#64748b', to: ['lb'] },
-    { id: 'lb', kind: 'balancer', col: 2, label: 'Balancer', rule: 'least', to: b, ...(o.split ? { y: 150, title: 'Browsing' } : {}) },
-    ...(o.split ? [{ id: 'lb2', kind: 'balancer' as const, col: 2, label: 'Checkout balancer', title: 'Checkouts', rule: 'least' as const, to: c, y: 320 }] : []),
+    { id: 'lb', kind: 'balancer', col: 2, label: 'Balancer', rule: 'least', to: b, ...(o.split ? { y: Math.min(browseY, 250), title: 'Browsing' } : {}) },
+    ...(o.split ? [{ id: 'lb2', kind: 'balancer' as const, col: 2, label: 'Checkout balancer', title: 'Checkouts', rule: 'least' as const, to: c, y: Math.max(c.length ? mid(b.length, n) : 330, Math.min(browseY, 250) + 100) }] : []),
     ...b.map((id, i) => server(id, i, o.split ? `Browse ${NAMES[i]}` : `Server ${NAMES[i]}`)),
-    ...c.map((id, i) => ({ ...server(id, i + 4, `Checkout ${NAMES[i]}`), y: 320 + (i - (c.length - 1) / 2) * 62 })),
+    ...c.map((id, i) => ({ ...server(id, b.length + i, `Checkout ${NAMES[i]}`), color: SERVER_COLORS[(i + 4) % SERVER_COLORS.length] })),
   ]
   return { colX: [70, 220, 395, 610], nodes }
 }
@@ -47,14 +54,14 @@ const spike = (t: number) => Math.min(1, t) * SPIKE
 const hidden: TrafficCase[] = [
   { name: 'Normal evening', desc: '3,700 req/s (300 of them checkouts), wobbling up to 4,070', need: 4070, at: normal, dur: 14, from: 1.5 },
   {
-    name: 'Viral post', desc: 'browsing triples: 9,000 req/s, still 300 checkouts (browsing may fail; checkouts must not)', need: SPIKE, at: spike, dur: 8, from: 2,
+    name: 'Viral post', desc: 'browsing more than doubles: 9,000 req/s, still 300 checkouts (browsing may fail; checkouts must not)', need: SPIKE, at: spike, dur: 8, from: 2,
     writeShare: CHECKOUTS / SPIKE, maxFailPct: 1,
   },
 ]
 
 const examples: TrafficCase[] = [
   { name: 'Example 1', desc: '1,000 req/s', need: 1000, at: () => 1000, dur: 3, from: 1 },
-  { name: 'Example 2', desc: '3,000 req/s, 100 of them checkouts (a small spike)', need: 3000, at: () => 3000, dur: 5, from: 1.5, writeShare: 100 / 3000, maxFailPct: 1 },
+  { name: 'Example 2', desc: '3,000 req/s, 100 of them checkouts', need: 3000, at: () => 3000, dur: 5, from: 1.5, writeShare: 100 / 3000, maxFailPct: 1 },
 ]
 
 export const bulkheads: Lesson = {
@@ -73,7 +80,7 @@ export const bulkheads: Lesson = {
     text: (
       <>
         <p>
-          Six servers handle everything: people browsing, and the <b>300 checkouts a second</b> that pay for it all. Then someone famous posts a
+          Six servers handle everything: people browsing, and the checkouts that pay for it all (about <b>one request in twelve</b>). Then someone famous posts a
           link to your shop.
         </p>
         <p>
@@ -111,7 +118,7 @@ export const bulkheads: Lesson = {
       title: 'A flood reaches everyone',
       text: (
         <>
-          Browsing triples. The shared servers can’t keep up, and they turn requests away <b>at random</b>: a checkout is as likely to fail as a page
+          Browsing more than doubles. The shared servers can’t keep up, and they turn requests away <b>at random</b>: a checkout is as likely to fail as a page
           view. The flood came from browsing, but it sank checkouts too.
         </>
       ),
@@ -245,7 +252,7 @@ export const bulkheads: Lesson = {
   quiz: [
     {
       tag: 'Basics',
-      q: <>One shared group of servers handles browsing and checkouts. Browsing triples and the servers overload. Which requests fail?</>,
+      q: <>One shared group of servers handles browsing and checkouts. Browsing more than doubles and the servers overload. Which requests fail?</>,
       options: [
         { text: 'Only browsing, since it caused the spike', why: 'The servers can’t tell who caused it; they turn requests away at random.' },
         { text: 'Browsing and checkouts alike', correct: true, why: 'A full server turns away whatever arrives next, buyer or not.' },
@@ -265,11 +272,11 @@ export const bulkheads: Lesson = {
     },
     {
       tag: '+ sizing',
-      q: <>Browsing peaks at <b>3,770 req/s</b> on a normal day, and servers handle <b>1,000</b>. How many browsing servers?</>,
+      q: <>Browsing peaks at <b>3,770 req/s</b> on a normal day, and servers handle <b>1,000</b>. What’s the <b>fewest</b> browsing servers that works?</>,
       options: [
         { text: '3', why: 'That’s 3,000 for 3,770.' },
         { text: '3.77', why: 'You can’t buy part of a server: round up.' },
-        { text: '4', correct: true, why: '3,770 ÷ 1,000 rounds up to 4: about 94% busy at the very peak.' },
+        { text: '4', correct: true, why: '3,770 ÷ 1,000 rounds up to 4: about 94% busy at the very peak, fine here, where only failures are graded.' },
         { text: '9, enough for the spike', why: 'That’s the shared-group answer. With a bulkhead, browsing may fail in a spike.' },
       ],
     },

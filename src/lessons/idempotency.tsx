@@ -131,7 +131,7 @@ export const idempotency: Lesson = {
       text: (
         <>
           A 5 s timeout survives a 2 s hang. But hangs don’t promise to be short: a 6 s hang beats it, and shoppers stare at a spinner the whole
-          time. No timeout is long enough to make a blind retry safe.
+          time. (Watch: the double charges show up about 7 s after the hang starts.) No timeout is long enough to make a blind retry safe.
         </>
       ),
       topology: shop({ policy: 'once', wait: 'long' }),

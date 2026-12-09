@@ -15,7 +15,7 @@ const NAMES = 'ABCDEFGHIJ'
 
 const parts: PartDef[] = [
   { type: 'count', id: 'big', icon: '🗄', label: 'Large server', spec: `$${BIG.price}/mo · ~${fmt(BIG.cap)} req/s`, price: BIG.price, max: 5 },
-  { type: 'count', id: 'small', icon: '🖥', label: 'Small server', spec: `$${SMALL.price}/mo · ~${fmt(SMALL.cap)} req/s`, price: SMALL.price, max: 8 },
+  { type: 'count', id: 'small', icon: '🖥', label: 'Small server', spec: `$${SMALL.price}/mo · ~${fmt(SMALL.cap)} req/s`, price: SMALL.price, max: 7 },
   { type: 'toggle', id: 'eject', icon: '🚫', label: 'Eject slow servers', spec: 'free · a balancer setting: stop sending to a server that answers far slower than the rest', price: 0 },
 ]
 
@@ -105,23 +105,10 @@ export const tailLatency: Lesson = {
         <>
           Sort every reply time. The <b>p95</b> is the one 95% of replies beat; the slowest 5% are the <b>tail</b>. Here a sixth of replies are slow,
           more than 5%, so the p95 jumps to the slow time. Tails matter more than they look: even if only 5% of replies are slow, a page that
-          loads 20 things hits at least one about 64% of the time (here, with a sixth slow, 97%).
+          loads 20 things hits at least one about 64% of the time (here, with a sixth slow, 97%). You could hide one slow server among 20, so it gets only 5% of requests, but that’s many servers, and the p99 would still see it.
         </>
       ),
       topology: shop(bigs(6)),
-      traffic: 4800,
-      events: [slow(2)],
-      replayLabel: '↻ Slow it down again',
-    },
-    {
-      title: 'Dilute it?',
-      text: (
-        <>
-          With 20 servers, the slow one gets only 1 request in 20, which fits inside the 5% the p95 ignores, so the p95 looks fine again. But that’s
-          many servers for this traffic, and the p99 (the 1% tail) would still see it.
-        </>
-      ),
-      topology: shop(Array<number>(20).fill(SMALL.cap)),
       traffic: 4800,
       events: [slow(2)],
       replayLabel: '↻ Slow it down again',

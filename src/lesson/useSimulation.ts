@@ -79,7 +79,8 @@ function bannerFor(r: Run): string {
   return `${r.opts.mode === 'submit' ? 'Hidden case' : 'Example'} ${r.index + 1}: ${r.opts.cases[r.index].name}`
 }
 
-export function useSimulation(): SimController {
+/** `tailMood`: shoppers react to the slowest 5% (for lessons graded on p95). */
+export function useSimulation(tailMood = false): SimController {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const chartRef = useRef<HTMLCanvasElement | null>(null)
   const world = useRef<World>(createWorld(EMPTY_TOPOLOGY, 1))
@@ -88,6 +89,8 @@ export function useSimulation(): SimController {
   const boundaries = useRef<number[]>([])
   const mood = useRef(createMoodTracker())
   const moodNow = useRef<Mood>(0)
+  const tailRef = useRef(tailMood)
+  useEffect(() => { tailRef.current = tailMood }, [tailMood])
   const [run, setRun] = useState<Run | null>(null)
   const [live, setLive] = useState({ stats: EMPTY, traffic: 0, time: 0 })
 
@@ -157,7 +160,7 @@ export function useSimulation(): SimController {
           }
         }
       }
-      moodNow.current = mood.current.update(moodTarget(liveStats(current())), Math.min(dt, 0.1))
+      moodNow.current = mood.current.update(moodTarget(liveStats(current()), tailRef.current), Math.min(dt, 0.1))
       const ctx = canvasRef.current && fitCanvas(canvasRef.current, W, H)
       if (ctx) drawWorld(ctx, current(), { mood: moodNow.current, reducedMotion: reduced, banner: runRef.current ? bannerFor(runRef.current) : undefined })
       id = requestAnimationFrame(frame)

@@ -9,6 +9,11 @@ describe('moodTarget', () => {
   it('is waiting when replies are slow', () => expect(moodTarget(stats(0, 250))).toBe(1))
   it('is happy when fast and nothing fails', () => expect(moodTarget(stats(0, 60))).toBe(0))
   it('is happy when nothing has been served yet', () => expect(moodTarget(stats(0, null))).toBe(0))
+  it('is angry right after something was done twice', () => expect(moodTarget({ ...stats(0), dupRecent: true })).toBe(2))
+  it('minds a slow p95 only when the lesson grades it', () => {
+    expect(moodTarget({ ...stats(0, 150), p95: 500 })).toBe(0)
+    expect(moodTarget({ ...stats(0, 150), p95: 500 }, true)).toBe(1)
+  })
 })
 
 describe('createMoodTracker', () => {

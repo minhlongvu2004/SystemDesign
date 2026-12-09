@@ -42,7 +42,7 @@ const SIM_LABELS = [
 export function LessonPage(props: LessonPageProps) {
   const { lesson } = props
   const [state, dispatch] = useLessonState(lesson, props.saved)
-  const sim = useSimulation()
+  const sim = useSimulation(lesson.submit.maxP95 != null)
 
   const go = useCallback((stage: number) => {
     dispatch({ type: 'go', stage })

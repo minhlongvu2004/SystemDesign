@@ -22,7 +22,7 @@ describe('tail latency', () => {
     expect(ok.some(e => e.x.big === 4 && e.x.small === 0)).toBe(true)
   })
   it('fails a slow server without ejection: the average looks fine, the p95 does not', () => {
-    const r = grade(L, d(0, 8, false))
+    const r = grade(L, d(0, 7, false))
     expect(r.failedAt).toBe(1)
     expect(r.results[1].failPct).toBeLessThan(0.02)
     expect(r.results[1].ms!).toBeLessThan(200)
@@ -36,7 +36,7 @@ describe('tail latency', () => {
       expect(grade(L, d(0, 7, true), seed).accepted).toBe(true)
       expect(grade(L, d(4, 0, true), seed).accepted).toBe(true)
       expect(grade(L, d(3, 0, true), seed).accepted).toBe(false)
-      expect(grade(L, d(0, 8, false), seed).accepted).toBe(false)
+      expect(grade(L, d(0, 7, false), seed).accepted).toBe(false)
     }
   })
 })

@@ -198,6 +198,7 @@ export function liveStats(w: World): LiveStats {
     ms: sv ? (wait / sv) * 1000 + NET_MS : null,
     p95: p95Ms(waits),
     dup: w.counters.dup * REQ_PER_DOT,
+    dupRecent: w.counters.dup > 0 && Object.values(w.nodes).some(n => n.kind === 'server' && w.now - n.lastDup < 1.5),
   }
 }
 

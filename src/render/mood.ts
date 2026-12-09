@@ -3,9 +3,10 @@ import type { LiveStats } from '../sim/types'
 /** 0 happy, 1 waiting, 2 angry */
 export type Mood = 0 | 1 | 2
 
-export function moodTarget(s: LiveStats): Mood {
-  if (s.dropPct > 0.05) return 2
-  if (s.dropPct > 0.005 || (s.ms ?? 0) > 200) return 1
+/** `tail`: the lesson grades the slowest 5%, so a slow p95 upsets shoppers even when the average looks fine. */
+export function moodTarget(s: LiveStats, tail = false): Mood {
+  if (s.dropPct > 0.05 || s.dupRecent) return 2
+  if (s.dropPct > 0.005 || (s.ms ?? 0) > 200 || (tail && (s.p95 ?? 0) > 300)) return 1
   return 0
 }
 

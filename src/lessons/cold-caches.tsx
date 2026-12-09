@@ -73,7 +73,7 @@ export const coldCaches: Lesson = {
           evening peak that’s a comfortable 600.
         </p>
         <p>
-          <b>Drag the traffic up to the peak and watch for a few seconds.</b>
+          <b>Watch for a few seconds.</b>
         </p>
       </>
     ),

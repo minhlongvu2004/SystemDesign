@@ -113,6 +113,8 @@ export interface LiveStats {
   p95?: number | null
   /** requests carried out twice so far in this world */
   dup?: number
+  /** something was carried out twice in the last 1.5 s */
+  dupRecent?: boolean
 }
 
 export interface Dot {
