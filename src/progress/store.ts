@@ -82,3 +82,8 @@ export function lessonStatus(id: string, lessons: Lesson[], p: Progress): 'locke
   if (lp.accepted && lp.parts.every(Boolean)) return 'complete'
   return lp.accepted || lp.parts.some(Boolean) || lp.design ? 'continue' : 'start'
 }
+
+/** The learner's place on the trail: the first unlocked lesson not yet accepted (undefined once every lesson is accepted). */
+export function currentLesson(lessons: Lesson[], p: Progress): Lesson | undefined {
+  return [...lessons].sort((a, b) => a.order - b.order).find(l => !p.lessons[l.id]?.accepted && isUnlocked(l.id, lessons, p))
+}

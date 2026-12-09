@@ -52,3 +52,22 @@ describe('unlockAll review switch', () => {
     }
   })
 })
+
+describe('current lesson', () => {
+  it('is the first lesson not yet accepted', async () => {
+    const { currentLesson, emptyProgress: empty } = await import('../../src/progress/store')
+    const { LESSONS } = await import('../../src/lessons')
+    expect(currentLesson(LESSONS, empty())?.id).toBe(LESSONS[0].id)
+    const p = empty()
+    p.lessons[LESSONS[0].id] = { parts: [true, true, true, true, true, true], accepted: true }
+    p.lessons[LESSONS[1].id] = { parts: [true, false, false, false, false, false], accepted: true }
+    expect(currentLesson(LESSONS, p)?.id).toBe(LESSONS[2].id)
+  })
+  it('is undefined once every lesson is accepted', async () => {
+    const { currentLesson, emptyProgress: empty } = await import('../../src/progress/store')
+    const { LESSONS } = await import('../../src/lessons')
+    const p = empty()
+    for (const l of LESSONS) p.lessons[l.id] = { parts: [true, true, true, true, true, true], accepted: true }
+    expect(currentLesson(LESSONS, p)).toBeUndefined()
+  })
+})
