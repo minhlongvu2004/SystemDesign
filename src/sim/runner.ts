@@ -39,6 +39,8 @@ export interface CaseResult {
   spareSec: number
   /** requests answered and then lost when a database died before copying them, over the whole case */
   lost?: number
+  /** share of writes (e.g. checkouts) that failed while measuring; only when the run grades it */
+  writeFailPct?: number
   /** writes carried out twice (a retry of a request that had already gone through), over the whole case; only when the run grades it */
   dup?: number
   /** reply time 95% of requests beat while measuring (ms); only when the run grades it */
@@ -57,6 +59,8 @@ export interface RunOptions {
   maxLost?: number
   /** if set, a case also fails when the slowest 5% of replies take longer than this (ms) */
   maxP95?: number
+  /** if set, a case also fails when this share of writes (or more) failed, whatever happened to reads */
+  maxWriteFailPct?: number
   /** if set, a case also fails when more writes than this were carried out twice */
   maxDup?: number
 }
@@ -71,7 +75,7 @@ export interface Run {
   failedAt: number | null
   accepted: boolean
   /** counters at the moment measuring started in the current case */
-  mark: { served: number; dropped: number; waitSum: number; lost: number; dup: number } | null
+  mark: World['counters'] | null
   /** how many reply times were already recorded when measuring started */
   waitMark: number
 }
@@ -103,7 +107,7 @@ export function stepRun(r: Run): void {
   if (!r.mark && r.elapsed >= c.from) { r.mark = { ...r.world.counters }; r.waitMark = r.world.waits?.length ?? 0 }
   if (r.elapsed < c.dur) return
 
-  const m = r.mark ?? { served: 0, dropped: 0, waitSum: 0, lost: 0, dup: 0 }
+  const m = r.mark ?? { served: 0, dropped: 0, waitSum: 0, lost: 0, dup: 0, wServed: 0, wDropped: 0 }
   const served = r.world.counters.served - m.served
   const dropped = r.world.counters.dropped - m.dropped
   const failPct = dropped / Math.max(1, served + dropped)
@@ -116,8 +120,11 @@ export function stepRun(r: Run): void {
   const p95 = r.world.waits ? p95Ms(r.world.waits.slice(r.waitMark)) : undefined
   const slowTail = r.opts.maxP95 != null && (p95 == null || p95 > r.opts.maxP95)
   const dup = r.world.counters.dup * REQ_PER_DOT
-  const pass = failPct < (c.maxFailPct ?? r.opts.maxFailPct) && served > 0 && !slow && !slowTail && (maxLost == null || lost <= maxLost) && (r.opts.maxDup == null || dup <= r.opts.maxDup)
-  r.results.push({ pass, failPct, ms, served, dropped, spareSec: r.world.spareSec, ...(r.world.recentServes ? { lost } : {}), ...(p95 !== undefined ? { p95 } : {}), ...(r.opts.maxDup != null ? { dup } : {}) })
+  const wS = r.world.counters.wServed - m.wServed, wD = r.world.counters.wDropped - m.wDropped
+  const writeFailPct = wD / Math.max(1, wS + wD)
+  const writesBad = r.opts.maxWriteFailPct != null && (writeFailPct >= r.opts.maxWriteFailPct || wS === 0)
+  const pass = failPct < (c.maxFailPct ?? r.opts.maxFailPct) && served > 0 && !slow && !slowTail && (maxLost == null || lost <= maxLost) && (r.opts.maxDup == null || dup <= r.opts.maxDup) && !writesBad
+  r.results.push({ pass, failPct, ms, served, dropped, spareSec: r.world.spareSec, ...(r.world.recentServes ? { lost } : {}), ...(p95 !== undefined ? { p95 } : {}), ...(r.opts.maxDup != null ? { dup } : {}), ...(r.opts.maxWriteFailPct != null ? { writeFailPct } : {}) })
 
   if (!pass && r.opts.mode === 'submit') {
     r.done = true

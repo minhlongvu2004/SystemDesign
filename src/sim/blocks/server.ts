@@ -12,7 +12,7 @@ function finish(w: World, id: NodeId, total: number, client: Client, write: bool
     if (hold && !hold.counted) { hold.counted = true; breakerFail(w, hold.id, hold) }
     return retryOrDrop(w, w.pos[id], id, { acc: total, tries, write, client, done: true }) // the shopper gave up, but the work was done
   }
-  recordServe(w, id, total, client)
+  recordServe(w, id, total, client, write)
   if (hold) holdDone(w, hold)
 }
 
@@ -62,7 +62,7 @@ export const server: BlockBehavior = {
     const pool = w.specs[id].pool
     if (!s.alive || s.queue.length >= s.qmax || (pool != null && poolUsed(w, id) >= pool)) return retryOrDrop(w, dot.to, id, dot)
     // a repeat of a request this server already carried out: hand back the saved answer instead of doing it again
-    if (dot.done && w.specs[id].dedupe && !w.specs[id].to?.length) return recordServe(w, id, dot.acc ?? 0, client)
+    if (dot.done && w.specs[id].dedupe && !w.specs[id].to?.length) return recordServe(w, id, dot.acc ?? 0, client, dot.write)
     s.queue.push({ enq: w.now, acc: dot.acc ?? 0, client, write: dot.write === true, tries: dot.tries ?? 0, hold: dot.hold, ...(dot.done ? { done: true } : {}) })
   },
 
@@ -90,11 +90,11 @@ export const server: BlockBehavior = {
             let hold: Hold | undefined = b.hold
             const permit = guarded(spec) && b.client !== 'job' ? callPermit(w, id) : 'go'
             if (guarded(spec) && permit !== 'blocked') hold = { id, at: w.now, dead: false, trial: permit === 'trial' }
-            if (permit === 'blocked') recordDrop(w, w.pos[id], undefined, b.client) // the breaker is open: fail at once, don't wait
+            if (permit === 'blocked') recordDrop(w, w.pos[id], undefined, b.client, b.write) // the breaker is open: fail at once, don't wait
             else { sendRequest(w, id, next, spec.color ?? IN_COLOR, 0, total, b.client, b.write, b.tries, hold, b.done); s.lastServe = w.now }
           }
         }
-        else if (spec.to?.length) recordDrop(w, w.pos[id], id, b.client) // everything after it is down
+        else if (spec.to?.length) recordDrop(w, w.pos[id], id, b.client, b.write) // everything after it is down
         else if (s.lag > 0) s.lagging.push({ end: w.now + s.lag, total: total + s.lag, client: b.client, write: b.write, tries: b.tries, hold: b.hold, ...(b.done ? { done: true } : {}) })
         else finish(w, id, total, b.client, b.write, b.tries, b.hold, b.done)
         s.freeAt = b.end

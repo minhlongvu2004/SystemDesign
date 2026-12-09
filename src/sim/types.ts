@@ -278,7 +278,7 @@ export interface World {
   /** server-seconds the autoscaler's extra servers have been switched on (what the cloud bills by the minute) */
   spareSec: number
   /** cumulative dots served / dropped since the world was created */
-  counters: { served: number; dropped: number; waitSum: number; lost: number; dup: number }
+  counters: { served: number; dropped: number; waitSum: number; lost: number; dup: number; wServed: number; wDropped: number }
   /** every shopper reply time (s) in this world, only kept when a run grades the slowest 5% */
   waits: number[] | null
   /** when recent shopper requests were answered (only kept when some database has copies) */

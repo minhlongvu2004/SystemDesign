@@ -4,7 +4,7 @@ import type { Design, Lesson } from '../../src/lessons/types'
 
 /** Grade a design on a lesson's hidden cases, as Submit does. */
 export const grade = (L: Lesson, d: Design, seed = L.submit.seed) =>
-  gradeAll({ mode: 'submit', cases: L.submit.cases, topology: L.build.topology(d), seed, maxFailPct: L.submit.maxFailPct, maxMs: L.submit.maxMs, maxLost: L.submit.maxLost, maxP95: L.submit.maxP95, maxDup: L.submit.maxDup })
+  gradeAll({ mode: 'submit', cases: L.submit.cases, topology: L.build.topology(d), seed, maxFailPct: L.submit.maxFailPct, maxMs: L.submit.maxMs, maxLost: L.submit.maxLost, maxP95: L.submit.maxP95, maxDup: L.submit.maxDup, maxWriteFailPct: L.submit.maxWriteFailPct })
 
 /** Every design the Build shop allows that fits the budget and has something in it. */
 export function affordableDesigns(L: Lesson): Design[] {

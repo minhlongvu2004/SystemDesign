@@ -31,7 +31,7 @@ export function sendRequest(w: World, fromId: NodeId, toId: NodeId, color: strin
 }
 
 /** Record a served request and send a (visual-only) reply back to the shoppers. */
-export function recordServe(w: World, serverId: NodeId, wait: number, client: Client = 'shopper'): void {
+export function recordServe(w: World, serverId: NodeId, wait: number, client: Client = 'shopper', write = false): void {
   if (client === 'job') {
     w.jobCounters.done++
     const j = w.nodes[serverId]
@@ -47,6 +47,7 @@ export function recordServe(w: World, serverId: NodeId, wait: number, client: Cl
   w.events.push({ t: w.now, type: 'serve', wait })
   w.counters.served++
   w.counters.waitSum += wait
+  if (write) w.counters.wServed++
   w.recentServes?.push(w.now)
   w.waits?.push(wait)
   const s = w.nodes[serverId] as ServerState
@@ -60,12 +61,13 @@ export function recordServe(w: World, serverId: NodeId, wait: number, client: Cl
 }
 
 /** Record a dropped request where it was lost; it falls off the screen in red. */
-export function recordDrop(w: World, at: Vec, serverId?: NodeId, client: Client = 'shopper'): void {
+export function recordDrop(w: World, at: Vec, serverId?: NodeId, client: Client = 'shopper', write = false): void {
   if (client === 'bot') w.botCounters.dropped++
   else if (client === 'job') w.jobCounters.expired++
   else {
     w.events.push({ t: w.now, type: 'drop' })
     w.counters.dropped++
+    if (write) w.counters.wDropped++
   }
   if (serverId) {
     const s = w.nodes[serverId]
@@ -92,12 +94,12 @@ export const RETRY_COLOR = '#f59e0b'
 export function retryOrDrop(w: World, at: Vec, serverId: NodeId, dot: Pick<Dot, 'acc' | 'tries' | 'write' | 'client' | 'done'>): void {
   const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
   const r = shop?.retry, tries = dot.tries ?? 0
-  if (!r || (dot.client ?? 'shopper') !== 'shopper' || tries >= r.max) return recordDrop(w, at, serverId, dot.client ?? 'shopper')
+  if (!r || (dot.client ?? 'shopper') !== 'shopper' || tries >= r.max) return recordDrop(w, at, serverId, dot.client ?? 'shopper', dot.write === true)
   if (r.budget != null) {
     const cut = w.now - 1
     while (w.recentNew.length && w.recentNew[0] < cut) w.recentNew.shift()
     while (w.recentRetry.length && w.recentRetry[0] < cut) w.recentRetry.shift()
-    if (w.recentRetry.length >= r.budget * w.recentNew.length) return recordDrop(w, at, serverId, 'shopper') // over the retry budget
+    if (w.recentRetry.length >= r.budget * w.recentNew.length) return recordDrop(w, at, serverId, 'shopper', dot.write === true) // over the retry budget
     w.recentRetry.push(w.now)
   }
   const s = w.nodes[serverId]

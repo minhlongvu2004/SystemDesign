@@ -90,6 +90,8 @@ export interface Lesson {
     maxP95?: number
     /** if set, a case also fails when more writes than this were carried out twice (a retry of a request that had already gone through) */
     maxDup?: number
+    /** if set, a case also fails when this share of writes (e.g. checkouts) failed, whatever happened to reads */
+    maxWriteFailPct?: number
     seed: number
     hint(d: Design, failedAt: number, r: CaseResult): ReactNode
     /** a monthly cost only the run can show (e.g. servers billed by the minute); it counts against the budget with the design's price */

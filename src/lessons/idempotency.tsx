@@ -105,7 +105,7 @@ export const idempotency: Lesson = {
       text: (
         <>
           The payment service drops out for 0.4 s. Payments that hit it then are turned away, so the app waits a moment and <b>tries again</b>{' '}
-          (amber dots). They go through on the second try, and nobody notices.
+          (amber dots). Most go through on the second try.
         </>
       ),
       topology: shop({ policy: 'once' }),
@@ -117,7 +117,7 @@ export const idempotency: Lesson = {
       title: 'Slow isn’t failed',
       text: (
         <>
-          Now the service <b>hangs</b>: for a second, every payment takes far longer than usual. The app gives up after 1 s and tries again. But those
+          Now the service <b>hangs</b>: for a second, every payment takes far longer than usual. The app gives up after 1 s and will try again (the amber dots show when the repeats arrive). But those
           payments weren’t lost, only late: they <b>went through</b>. The retry goes through too. Charged twice.
         </>
       ),
@@ -144,7 +144,7 @@ export const idempotency: Lesson = {
       text: (
         <>
           The app gives each checkout a unique <b>idempotency key</b> and sends it with every try. The payment service remembers keys it has seen: a
-          repeat gets the <b>saved answer</b> instead of a second charge. Now retrying is safe, however late the first try was.
+          repeat gets the <b>saved answer</b> instead of a second charge. Now retrying is safe. Real services keep keys for a limited time (Stripe: at least 24 h), and a repeat that arrives while the first try is still running gets a “try again shortly” error, not a second charge.
         </>
       ),
       topology: shop({ policy: 'once', keys: true }),
@@ -210,7 +210,7 @@ export const idempotency: Lesson = {
     hint: (d, failedAt, r) => {
       const o = shapeOf(d)
       if (failedAt === 1 && o.policy === 'none')
-        return <>Without retries, every payment that hit the service during its 0.4 s blink failed: about <b>{(r.failPct * 100).toFixed(0)}%</b> of them.</>
+        return <>Without retries, every payment that reached the service during its 0.4 s blink failed: about <b>{(r.failPct * 100).toFixed(0)}%</b> of all payments in this case, over the 2% limit.</>
       if ((r.dup ?? 0) > 0)
         return (
           <>
@@ -237,7 +237,7 @@ export const idempotency: Lesson = {
       },
       {
         id: 'refunds', label: 'Money charged twice, without keys', formula: '1,500 × $50', unit: '$', answer: 75000, accept: v => v === 75000,
-        hint: () => 'Each retried payment charges another $50.', note: 'All of it has to be refunded, by hand ✗',
+        hint: () => 'Each retried payment charges another $50.', note: 'All of it has to be found and refunded ✗',
       },
       {
         id: 'withKeys', label: 'Double charges with idempotency keys', formula: 'repeats get the saved answer', unit: 'payments', answer: 0, accept: v => v === 0,
@@ -285,7 +285,7 @@ export const idempotency: Lesson = {
     },
     {
       tag: '+ a key',
-      q: <>Each checkout now sends an <b>idempotency key</b>. The retry arrives with the same key. What does the service do?</>,
+      q: <>Each checkout now sends an <b>idempotency key</b>. The retry arrives with the same key, <b>after the first try has finished</b>. What does the service do?</>,
       options: [
         { text: 'Charges again: it’s a new request', why: 'The key says it isn’t new.' },
         { text: 'Rejects it with an error', why: 'It answers it, with the result it saved the first time.' },
@@ -308,7 +308,7 @@ export const idempotency: Lesson = {
       q: <>Someone suggests waiting <b>5 s</b> instead of adding keys. Why isn’t that enough?</>,
       options: [
         { text: 'It is enough: hangs are always short', why: 'Nothing promises that; a 6 s hang beats it.' },
-        { text: 'A longer hang still causes a retry of a payment that went through, and shoppers wait longer meanwhile', correct: true, why: 'Timeouts trade waiting for safety, but never make a blind retry safe.' },
+        { text: 'A longer hang still causes a retry of a payment that went through, and shoppers wait longer meanwhile', correct: true, why: 'A longer timeout means fewer false give-ups but more waiting, and it never makes a blind retry safe.' },
         { text: 'Longer timeouts make payments fail', why: 'They make shoppers wait; they don’t cause failures by themselves.' },
         { text: 'Keys are required by law', why: 'They’re good engineering, not a law.' },
       ],

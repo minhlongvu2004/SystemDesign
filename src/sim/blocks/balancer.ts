@@ -45,9 +45,9 @@ export function pickTarget(w: World, balancerId: NodeId): NodeId | null {
 export const balancer: BlockBehavior = {
   create: () => ({ kind: 'balancer', rr: 0, credit: [], nextScale: 0, work: 0, alive: true, killedAt: null, detected: false }),
   receive: (w, id, dot) => {
-    if (!(w.nodes[id] as BalancerState).alive) return recordDrop(w, dot.to, undefined, dot.client)
+    if (!(w.nodes[id] as BalancerState).alive) return recordDrop(w, dot.to, undefined, dot.client, dot.write)
     const target = pickTarget(w, id)
-    if (!target) return recordDrop(w, dot.to, undefined, dot.client)
+    if (!target) return recordDrop(w, dot.to, undefined, dot.client, dot.write)
     ;(w.nodes[target] as ServerState).inflight++
     sendRequest(w, id, target, w.specs[target].color ?? '#64748b', 0, dot.acc ?? 0, dot.client, dot.write, dot.tries, undefined, dot.done)
   },

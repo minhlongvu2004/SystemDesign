@@ -29,7 +29,7 @@ export const queue: BlockBehavior = {
       return recordDrop(w, dot.to)
     }
     q.jobs.push({ enq: w.now })
-    recordServe(w, id, (dot.acc ?? 0) + CACHE_S, dot.client)
+    recordServe(w, id, (dot.acc ?? 0) + CACHE_S, dot.client, dot.write)
   },
   step: (w, id) => {
     const q = w.nodes[id] as QueueState

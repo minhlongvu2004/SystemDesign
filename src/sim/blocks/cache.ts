@@ -28,10 +28,10 @@ export const cache: BlockBehavior = {
       c.credit -= 1
       c.hits++
       c.lastHit = w.now
-      return recordServe(w, id, acc, dot.client)
+      return recordServe(w, id, acc, dot.client, dot.write)
     }
     const next = nextHop(w, id)
-    if (!next || !w.specs[next]) return recordDrop(w, dot.to, undefined, dot.client)
+    if (!next || !w.specs[next]) return recordDrop(w, dot.to, undefined, dot.client, dot.write)
     sendRequest(w, id, next, IN_COLOR, 0, acc, dot.client, dot.write, dot.tries, undefined, dot.done)
   },
 }
