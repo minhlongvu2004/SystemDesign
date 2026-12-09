@@ -1,12 +1,33 @@
-/* Light-only design tokens (day values from the approved prototype). */
+/* Trail map design tokens (light only). Reference: docs/prototypes/trail-map-briefing-mockup.html */
+@font-face { font-family: Inter; src: url('/fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: Bitter; src: url('/fonts/bitter.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 100 800; font-style: normal; font-display: swap; }
+
 :root {
-  --bg: #f2f5f9; --card: #fff; --line: #dce4ee; --line2: #cfd9e6; --line3: #9fb6cf;
-  --text: #1a2638; --heading: #07101e; --muted: #4f6480; --muted3: #5f7189;
-  --accent: #00768e; --accentSoft: #0a7f99; --glitch: #c4168f; --status: #0b7f50; --warn: #b7791f;
-  --okbg: #eaf8f1; --badbg: #fdeef8; --taskbg: #e9f6fa; --hintbg: #fff7e6; --grid: rgba(0, 90, 130, .05); --inset: #f7f9fc;
-  --bad: #c4168f; --ok: #0b7f50;
-  /* simulation panel */
-  --sbg: #fff; --sline: #dce4ee; --sline3: #cfd9e6; --stext: #1a2638; --shead: #07101e; --smuted: #4f6480; --sfaint: #5f7189;
+  /* paper */
+  --paper: #f4efe2; --side: #fbf8ef; --card: #fffdf6; --soft: #f1ead6; --field: #fff; --hover: #f3ecda;
+  --line: #e2d8c0; --line2: #d9ceb2; --line3: #b8a985; --track: #e6dcc3;
+  --topbar: rgba(244, 239, 226, .92);
+  /* ink (all AA on every paper colour) */
+  --ink: #2f2a20; --ink2: #5d5444; --ink3: #6b6250;
+  /* trail */
+  --accent: #3f7d3a; --accent-text: #2f6b2b; --orange: #e8590c; --orange-pin: #d9480f; --orange-text: #b8470a; --orange-soft: #fff1e6;
+  --brown: #8a6a43; --idle: #b8a985; --flag: #c0392b;
+  --job-bg: #fff6e6; --job-line: #e0b878; --job-text: #b45309;
+  /* one hue per section, in order */
+  --h0: #3f7d3a; --h1: #1f6f8b; --h2: #8a5a2b; --h3: #a65a17; --h4: #4b6cb7; --h5: #9c3d54; --h6: #5b7f2a; --h7: #6b4f8a;
+  /* shape + type */
+  --r-card: 16px; --r-ctl: 10px; --r-pill: 999px;
+  --f-head: Bitter, Georgia, serif; --f-body: Inter, system-ui, sans-serif; --f-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --shadow: 0 2px 0 var(--line); --shadow-float: 0 6px 24px rgba(80, 60, 30, .08);
+
+  /* names the lesson stages already use, mapped onto the trail palette */
+  --bg: var(--paper); --text: var(--ink); --heading: var(--ink); --muted: var(--ink2); --muted3: var(--ink3);
+  --accentSoft: var(--accent); --status: var(--accent-text); --warn: #a15c07; --glitch: #b42318; --bad: #b42318; --ok: var(--accent-text);
+  --okbg: #edf5e8; --badbg: #fdeeec; --taskbg: var(--soft); --hintbg: var(--job-bg); --inset: #faf6ea;
+
+  /* simulation panel: keeps its own white, cool palette for now */
+  --sbg: #fff; --sline: #e4e9f0; --sline3: #cfd9e6; --stext: #1a2638; --shead: #07101e; --smuted: #4f6480; --sfaint: #5f7189;
   --sacc: #00768e; --shot: #c4168f; --sok: #0b7f50; --sinset: #f7f9fc; --sokbg: #eaf8f1; --sbadbg: #fdeef8;
   --sshadow: 0 1px 3px rgba(7, 16, 30, .05);
   color-scheme: light;
