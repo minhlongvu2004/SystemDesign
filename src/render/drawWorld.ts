@@ -202,6 +202,7 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
   else if (hot) { st = SERVER_STATE.hot; sub = poolFrac != null ? 'out of slots!' : 'overloaded!' }
   else if (idle) { st = SERVER_STATE.idle; sub = standbyState(w, n.id) === 'no' ? 'idle' : 'standby' }
   else if (s.util > 0.85 || (poolFrac ?? 0) > 0.85) st = SERVER_STATE.busy
+  if (s.alive && s.lag > 0 && !hot) { st = SERVER_STATE.busy; sub = `🐢 slow: +${fmt(s.lag * 1000)} ms each` }
   if (s.alive && n.breaker && !hot) {
     if (s.guard.state === 'open') sub = '⚡ breaker open'
     else if (s.guard.state === 'half') sub = '⚡ breaker testing…'

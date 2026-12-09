@@ -61,7 +61,8 @@ export interface Lesson {
     brokenText: ReactNode
     topology: Topology
     slider: { min: number; max: number; step: number; start: number }
-    breakAt: { failPct: number; forSeconds: number }
+    /** broken once failures pass failPct (or, if given, the slowest 5% pass p95Ms) for forSeconds */
+    breakAt: { failPct: number; forSeconds: number; p95Ms?: number }
     /** things that happen on their own while the learner watches, e.g. a crash */
     events?: CaseEvent[]
   }
