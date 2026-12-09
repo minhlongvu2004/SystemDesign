@@ -19,6 +19,8 @@ export interface NodeSpec {
   color?: string
   /** Balancers: how it picks a server. */
   rule?: BalanceRule
+  /** Balancers with rule 'key': drawn as a load balancer with sticky sessions (each shopper always goes back to the same server). Drawing only. */
+  sticky?: boolean
   /** Balancers: switch servers in `to` on as needed. The first `min` are always on; each new one takes `bootS` seconds to start.
    *  Every half second it aims for (total busyness, averaged over ~2 s, ÷ target) servers. */
   autoscale?: { min: number; target: number; bootS: number }
