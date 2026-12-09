@@ -37,7 +37,7 @@ function shop(scheme: Scheme = 'mod', bigDb = false): Topology {
 }
 const topology = (d: Design) => shop(d.scheme as Scheme, d.bigDb === true)
 
-/** Moved items miss until they’re fetched again onto their new node, which takes about 16 s at full traffic. */
+/** Moved items miss until they’re fetched again onto their new node, which takes about 16 s. */
 const change = (at: number, tag: 'add' | 'crash'): CaseEvent => ({ at, kind: 'flush', node: 'cache', tag, share: 0, holdS: 0, refillS: 16, dup: 0 })
 
 const peak = (t: number) => Math.min(1, t) * 6000 * burst(t)
@@ -79,7 +79,7 @@ export const consistentHashing: Lesson = {
     ),
     brokenText: (
       <>
-        💥 <b>Adding one node made the cache forget most of what it knew.</b> The rule became “divide by 5”, so about 80% of items now belong on a
+        💥 <b>Adding one node made most of the cache unreachable.</b> The rule became “divide by 5”, so about 80% of items now belong on a
         different node, one that doesn’t have them. All those misses hit the database at once.
         <br />
         <br />
@@ -109,7 +109,7 @@ export const consistentHashing: Lesson = {
       text: (
         <>
           Add a 5th node and the rule becomes <b>mod 5</b>: hash 10 now goes to node 0. An item stays put only if both remainders match, which
-          happens for 1 item in 5. The other <b>80%</b> are looked up on the wrong node, miss, and hit the database.
+          happens for 1 item in 5. The other <b>80%</b> are looked up on the wrong node, miss, and hit the database. Losing a node is just as bad: mod 4 becomes mod 3, and 75% move.
         </>
       ),
       topology: shop('mod'),
@@ -121,7 +121,7 @@ export const consistentHashing: Lesson = {
       title: 'A hash ring',
       text: (
         <>
-          <b>Consistent hashing</b> bends the number line into a circle. Each node sits at a point on it, and owns the stretch just before it. A new
+          <b>Consistent hashing</b> bends the number line into a circle. Each node sits at a point on it. An item walks clockwise to the next node, so a node owns the stretch between the previous node and itself. A new
           node lands in one stretch and takes over part of it, so only <b>that part</b> moves. Every other item stays where it was.
         </>
       ),
@@ -161,8 +161,8 @@ export const consistentHashing: Lesson = {
       text: (
         <>
           Remainder splitting is simple, but changing the number of nodes moves nearly everything. A <b>hash ring with virtual nodes</b> moves
-          only about one node’s share, and spreads it evenly. Sharded databases use the same idea, so adding a shard means copying a fifth of the
-          data, not most of it.
+          only about one node’s share, and spreads it evenly. Many distributed databases, like Cassandra and DynamoDB, use the same idea: adding a 5th machine to 4
+          means copying about a fifth of the data, not most of it.
         </>
       ),
       topology: shop('vnodes'),
@@ -231,7 +231,7 @@ export const consistentHashing: Lesson = {
     ),
     rows: [
       {
-        id: 'stay', label: 'Items that move going from mod 4 to mod 5', formula: '100 − 100 ÷ 5 (only 1 in 5 keeps the same remainder)', unit: '%', answer: 80, accept: v => v === 80 || v === 0.8,
+        id: 'moved', label: 'Items that move going from mod 4 to mod 5', formula: '100 − 100 ÷ 5 (only 1 in 5 keeps the same remainder)', unit: '%', answer: 80, accept: v => v === 80 || v === 0.8,
         hint: () => 'Out of every 20 hashes in a row, only 4 give the same remainder for 4 and 5: 1 in 5 stays.',
       },
       {
@@ -266,7 +266,7 @@ export const consistentHashing: Lesson = {
       tag: '+ a 5th node',
       q: <>You add a 5th node, so the rule becomes <b>hash mod 5</b>. About what share of all items now belong on a different node?</>,
       options: [
-        { text: '20%: only the new node’s share', why: 'That’s what consistent hashing gets. Remainder splitting moves far more.' },
+        { text: '20%: only the new node’s share', why: 'That’s about what a hash ring with virtual nodes gets. Remainder splitting moves far more.' },
         { text: '50%', why: 'An item stays only when both remainders match: 1 in 5.' },
         { text: '80%', correct: true, why: 'Only 1 item in 5 has the same remainder for 4 and 5. The rest move, and miss.' },
         { text: '100%', why: 'Some items, like hash 0 to 3, stay put.' },
@@ -274,7 +274,7 @@ export const consistentHashing: Lesson = {
     },
     {
       tag: '+ the database',
-      q: <>At <b>6,000 req/s</b> with <b>95%</b> hits, that move happens. What reaches the database right after?</>,
+      q: <>At <b>6,000 req/s</b> with <b>95%</b> hits, the switch to mod 5 happens. What reaches the database right after?</>,
       options: [
         { text: '300 req/s', why: 'That’s the normal 5% of misses, before anything moved.' },
         { text: 'About 4,860 req/s', correct: true, why: '300 usual misses + 6,000 × 0.95 × 0.8 = 4,560 moved hits.' },
