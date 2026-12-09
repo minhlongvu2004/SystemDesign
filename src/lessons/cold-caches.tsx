@@ -16,7 +16,7 @@ const REPEATS = 0.4
 
 const parts: PartDef[] = [
   { type: 'toggle', id: 'coalesce', icon: '🧲', label: 'Collapse duplicate misses', spec: 'free · a cache-library setting: one fetch per missing item, the rest wait for it', price: 0 },
-  { type: 'toggle', id: 'replica', icon: '⚡', label: 'Cache replica', spec: `$${REPLICA_PRICE}/mo · a warm copy that takes over if the cache crashes`, price: REPLICA_PRICE },
+  { type: 'toggle', id: 'replica', icon: '⚡', label: 'Cache replica', spec: `$${REPLICA_PRICE}/mo · a second cache kept in sync, takes over if the cache crashes`, price: REPLICA_PRICE },
   { type: 'toggle', id: 'bigDb', icon: '🛢', label: 'Bigger database', spec: `+$${BIG_DB_PRICE}/mo · ${fmt(DB.big)} req/s instead of ${fmt(DB.normal)}`, price: BIG_DB_PRICE },
 ]
 
@@ -79,7 +79,7 @@ export const coldCaches: Lesson = {
     ),
     brokenText: (
       <>
-        💥 <b>The cache restarted empty.</b> For a few seconds every request was a miss, and the database got the whole peak at once. It was never
+        💥 <b>The cache restarted empty.</b> Right after, nearly every request was a miss, and the database got the whole peak at once. It was never
         built for that.
         <br />
         <br />
@@ -108,7 +108,7 @@ export const coldCaches: Lesson = {
       title: 'A cold cache',
       text: (
         <>
-          The cache crashes and comes back <b>empty</b>, or <b>cold</b>. Now every request is a miss, and the database gets the whole peak. The cache
+          The cache crashes. An in-memory cache comes back <b>empty</b>, or <b>cold</b>. Now every request is a miss, and the database gets the whole peak. The cache
           refills as misses fetch items again, but the database has to survive the first seconds.
         </>
       ),
@@ -134,8 +134,8 @@ export const coldCaches: Lesson = {
       title: 'Collapse the duplicates',
       text: (
         <>
-          A cache can notice that someone is <b>already fetching</b> that item, and make everyone else wait for that one answer. This is called{' '}
-          <b>request coalescing</b>. Now the stampede costs the database one fetch instead of thousands.
+          Your cache library can notice that someone is <b>already fetching</b> that item, and make everyone else wait for that one answer. This is called{' '}
+          <b>request coalescing</b>. Now the stampede costs the database a handful of fetches instead of 1,600 a second. (Each web server does its own merging, so with many servers it’s one fetch per server.)
         </>
       ),
       topology: shop({ coalesce: true }),
@@ -147,8 +147,8 @@ export const coldCaches: Lesson = {
       title: 'Coalescing isn’t enough for a crash',
       text: (
         <>
-          After a crash, shoppers miss on <b>thousands of different items</b>. Coalescing still merges the repeats, about 4 in 10 misses here, but
-          the rest are all different and each needs its own fetch. A <b>replica</b> fixes this: a second cache with the same items takes over while
+          After a crash, shoppers miss on <b>thousands of different items</b>. Coalescing still merges the repeats, about 4 in 10 of the lost hits here, but
+          the rest are all different and each needs its own fetch. A <b>replica</b> fixes this: a second cache kept in sync takes over within seconds, while
           it’s still warm.
         </>
       ),
@@ -228,7 +228,7 @@ export const coldCaches: Lesson = {
     scenario: (
       <>
         ⚡ Peak <b>4,000 req/s</b> · cache hits <b>85%</b> · database handles <b>{fmt(DB.normal)}</b> · the sale item is <b>40%</b> of requests · after a crash,{' '}
-        <b>4 in 10</b> misses are repeats · replica <b>${REPLICA_PRICE}</b> · bigger database <b>${BIG_DB_PRICE}</b> · budget <b>${BUDGET}/mo</b>.
+        <b>4 in 10</b> of the lost hits are repeats · replica <b>${REPLICA_PRICE}</b> · bigger database <b>${BIG_DB_PRICE}</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -242,7 +242,7 @@ export const coldCaches: Lesson = {
       },
       {
         id: 'crash', label: 'Right after a crash, with coalescing', formula: '600 + 4,000 × 0.85 × 0.6', unit: 'req/s', answer: 2640, accept: v => v === 2640,
-        hint: () => 'The usual misses, plus all the lost hits, minus the 4 in 10 that coalescing merges (the repeats).', note: 'Over 1,500 ✗: a warm replica avoids the cold start',
+        hint: () => 'The usual 600 misses, plus the lost hits (4,000 × 0.85), of which coalescing merges 4 in 10 (the repeats).', note: 'Over 1,500 ✗: a warm replica avoids the cold start',
       },
       {
         id: 'cost', label: 'Monthly cost', formula: 'coalescing $0 + replica $80', unit: '$', answer: 80, accept: v => v === 80,
@@ -289,7 +289,7 @@ export const coldCaches: Lesson = {
       q: <>Now the cache <b>collapses duplicate misses</b>. The sale item expires again. What changes?</>,
       options: [
         { text: 'The item never expires', why: 'It still expires; what changes is who asks the database for it.' },
-        { text: 'One request fetches it; the others wait for that answer', correct: true, why: 'The database sees one fetch instead of 1,600 a second.' },
+        { text: 'One request fetches it; the others wait for that answer', correct: true, why: 'The database sees a handful of fetches instead of 1,600 a second.' },
         { text: 'The waiting requests fail', why: 'They wait a moment and get the same answer.' },
         { text: 'The cache answers with a random item', why: 'Caches never make up answers.' },
       ],
@@ -301,7 +301,7 @@ export const coldCaches: Lesson = {
         { text: 'The crash turned coalescing off', why: 'It’s still on; it just can’t merge requests for different items.' },
         { text: 'The misses are for thousands of different items, so most can’t be merged', correct: true, why: 'Coalescing only merges requests for the same item. A cold cache misses on everything.' },
         { text: 'Coalescing makes the cache slower', why: 'It makes repeats wait briefly; it doesn’t slow the cache down.' },
-        { text: 'It doesn’t: coalescing fixes crashes too', why: 'Here only 4 in 10 misses were repeats, so about 2,640 req/s still reached a 1,500 req/s database.' },
+        { text: 'It doesn’t: coalescing fixes crashes too', why: 'Here only 4 in 10 of the lost hits were repeats, so about 2,640 req/s still reached a 1,500 req/s database.' },
       ],
     },
     {
@@ -309,7 +309,7 @@ export const coldCaches: Lesson = {
       q: <>Every price in the cache is set to expire at exactly <b>midnight</b>. What should you change?</>,
       options: [
         { text: 'Make the cache bigger', why: 'Size doesn’t help when everything expires in the same second.' },
-        { text: 'Give each item a slightly random expiry time', correct: true, why: 'This is jitter: items expire spread out over time, never all at once.' },
+        { text: 'Give each item a slightly random expiry time', correct: true, why: 'This is jitter: expiries spread out over a few minutes instead of the same second. (If prices must change exactly at midnight, refresh them ahead of time instead.)' },
         { text: 'Turn off expiry', why: 'Then old prices would never go away.' },
         { text: 'Restart the cache at midnight', why: 'That’s a cold start on purpose: the same problem.' },
       ],
