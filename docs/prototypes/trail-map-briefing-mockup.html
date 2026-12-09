@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Trail map Guide: 5 versions</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Bitter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#f4efe2;--side:#fbf8ef;--line:#e2d8c0;--topbar:rgba(244,239,226,.92);--card:#fffdf6;--soft:#f1ead6;--field:#fff;--hover:#f3ecda;
+  --ink:#2f2a20;--ink2:#5d5444;--ink3:#7a705c;--idle:#b8a985;--track:#e6dcc3;--accent:#3f7d3a;--accent-text:#2f6b2b;--orange:#e8590c;--brown:#8a6a43;
+  --h0:#3f7d3a;--h1:#1f6f8b;--h2:#8a5a2b;--h3:#b5651d;--h4:#4b6cb7;--h5:#9c3d54;--h6:#5b7f2a;--h7:#6b4f8a}
+*{box-sizing:border-box} html,body{margin:0;height:100%}
+body{font:15px/1.55 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:280px 1fr;height:100vh;overflow:hidden;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cg fill='none' stroke='%23e3d9c0' stroke-width='1'%3E%3Cpath d='M20 120c20-60 90-80 140-50s70 90 20 120-140 20-160-70z'/%3E%3Cpath d='M45 120c15-40 65-55 100-35s50 60 15 82-100 14-115-47z'/%3E%3Cpath d='M70 120c10-22 40-30 62-18s30 34 8 46-58 8-70-28z'/%3E%3C/g%3E%3C/svg%3E");background-size:240px}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.grow{flex:1} h2,h3,h4{font-family:Bitter,serif}
+aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 20px 12px;font:800 19px Bitter;cursor:pointer}
+.brand i{width:22px;height:22px;border-radius:6px;background:var(--accent)}
+.prog{margin:4px 16px 12px;padding:12px 14px;border-radius:12px;background:var(--soft);border:1px solid var(--line);font-size:13px;color:var(--ink2)} .prog b{color:var(--ink);font-size:15px}
+.filter{margin:0 16px 10px;padding:9px 12px;border-radius:10px;background:var(--field);border:1px solid var(--line);color:var(--ink3);font-size:14px}
+.outline{overflow:auto;padding:4px 10px 160px;flex:1}
+.sec>button{width:100%;display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;text-align:left;font-weight:700}
+.sec>button:hover{background:var(--hover)}
+.badge{width:24px;height:24px;border-radius:7px;color:#fff;font:700 12px 'JetBrains Mono';display:grid;place-items:center;flex:none}
+.sec .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n{font:600 12px 'JetBrains Mono';color:var(--ink3)}
+.chev{transition:transform .2s;color:var(--ink3)} .sec.open .chev{transform:rotate(90deg)}
+.lessons{margin:2px 0 8px 22px;border-left:2px solid var(--line);padding-left:10px}
+.les{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;font-size:14px;color:var(--ink2);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.les:hover{background:var(--hover)}
+.les .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--idle);flex:none}
+.les.done .dot{background:var(--c);border-color:var(--c)} .les.cur .dot{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent)}
+.les.cur{background:var(--soft);color:var(--ink);font-weight:700}
+.mk{width:28px;height:5px;border-radius:3px;background:var(--track);overflow:hidden;flex:none} .mk i{display:block;height:100%;background:var(--c)}
+main{min-width:0;overflow:auto}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;height:56px;padding:0 24px;background:var(--topbar);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.top b{color:var(--ink)} #crumb a{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.back{padding:5px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-weight:700;color:var(--accent-text);margin-right:6px}
+.views{display:flex;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:3px}
+.views button{padding:5px 14px;border-radius:8px;font-weight:600;font-size:13px;color:var(--ink2)} .views .on{background:var(--soft);color:var(--ink)}
+.view{display:none} .view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 0 var(--line)}
+.btn{padding:9px 16px;border-radius:10px;font-weight:700;background:var(--accent);color:#fff}
+.btn.sm{padding:6px 12px;font-size:13px}
+.ghost{padding:8px 14px;border-radius:10px;border:1px solid var(--line);font-weight:600;background:var(--card)}
+.k{font:700 11px 'JetBrains Mono';letter-spacing:.1em;text-transform:uppercase;color:var(--accent-text)}
+.home{max-width:1180px;margin:0 auto;padding:24px 28px 170px}
+.cont{display:flex;align-items:center;gap:18px;padding:14px 20px;margin-bottom:18px}
+.cont h2{margin:2px 0 0;font-size:22px}
+.map{padding:18px 20px}
+.map header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.map header h2{margin:0;font-size:22px}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stats span{font:600 12px 'JetBrains Mono';color:var(--ink2);background:var(--soft);border:1px solid var(--line);padding:4px 9px;border-radius:999px}
+svg text{font-family:Inter}
+.pn{font:700 12px 'JetBrains Mono';fill:#fff} .pn.idle{fill:var(--ink2)}
+.node{cursor:pointer} .node:hover path.pinb{filter:brightness(.93)}
+@keyframes pulse{0%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(1.7)}} .pulse{animation:pulse 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ring{to{stroke-dashoffset:-20}} .focus{animation:ring 1.2s linear infinite}
+.flow{stroke-dasharray:4 10;animation:flow 1s linear infinite} @keyframes flow{to{stroke-dashoffset:-14}}
+@media (prefers-reduced-motion:reduce){.pulse,.focus,.flow{animation:none}}
+.pdots{display:inline-flex;gap:3px;vertical-align:middle} .pdots i{width:14px;height:6px;border-radius:2px;background:var(--track)} .pdots i.on{background:var(--accent)} .pdots i.now{background:var(--orange)}
+.meta{display:flex;gap:12px;flex-wrap:wrap;font:600 12px 'JetBrains Mono';color:var(--ink3)}
+.st-done{color:var(--accent-text)} .st-cur{color:var(--orange)}
+
+/* guide layout + panel */
+.mapgrid{display:grid;grid-template-columns:1fr 340px;gap:18px;margin-top:10px;align-items:start}
+.mapbox svg{display:block;width:100%;height:auto}
+.guide{position:sticky;top:72px;padding:18px;border-radius:14px;background:#fffef9;border:1px solid var(--line);box-shadow:0 6px 24px rgba(80,60,30,.08)}
+.guide h3{margin:4px 0 6px;font-size:22px} .guide p{margin:0 0 12px;color:var(--ink2);font-size:14px}
+.plist{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px}
+.plist li{display:flex;gap:7px;align-items:center;color:var(--ink3);border-radius:6px;padding:2px 4px;cursor:pointer} .plist li:hover{background:var(--soft)}
+.plist li i{width:16px;height:16px;border-radius:50%;border:2px solid var(--idle);display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:800}
+.plist li.on{color:var(--ink)} .plist li.on i{background:var(--accent);border-color:var(--accent);color:#fff} .plist li.now{color:var(--orange);font-weight:700} .plist li.now i{border-color:var(--orange)}
+.gnext{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.gnext a{cursor:pointer;font-weight:700;color:var(--accent-text)}
+/* briefing */
+.brief .job{background:#fff6e6;border:1px dashed #e0b878;border-radius:10px;padding:8px 10px;font-size:13.5px;margin:4px 0 10px} .brief .job b{color:#b45309;margin-right:4px}
+.diag{border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:10px} .diag svg{display:block;width:100%;height:auto} .dl{font:600 9.5px Inter;fill:#475569}
+.parts2{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.parts2 li{display:grid;grid-template-columns:22px 62px 1fr 12px;gap:8px;align-items:center;padding:7px 10px;font-size:13px;cursor:pointer;border-top:1px solid var(--line);color:var(--ink2)}
+.parts2 li:first-child{border-top:0} .parts2 li:hover{background:var(--soft)}
+.parts2 i{width:20px;height:20px;border-radius:50%;border:2px solid var(--idle);display:grid;place-items:center;font:800 10px 'JetBrains Mono';font-style:normal}
+.parts2 b{color:var(--ink)} .parts2 em{font-style:normal;color:var(--ink3)}
+.parts2 li.on i{background:var(--accent);border-color:var(--accent);color:#fff}
+.parts2 li.now{background:#fff1e6} .parts2 li.now i{border-color:var(--orange);color:var(--orange)} .parts2 li.now b{color:var(--orange)}
+/* signpost */
+.spwrap{position:relative;margin-top:12px} .spwrap svg{display:block;width:100%;height:auto}
+.sign{position:absolute;width:300px;z-index:4;background:#fffef9;border:1.5px solid var(--brown);border-radius:12px;box-shadow:0 10px 30px rgba(80,60,30,.2);overflow:hidden}
+.sign-h{white-space:nowrap;background:var(--brown);color:#fff;padding:8px 14px 8px 22px;font:700 11.5px 'JetBrains Mono';letter-spacing:.08em;text-transform:uppercase;display:flex;justify-content:space-between}
+.sign.left .sign-h{padding:8px 22px 8px 14px}
+.sign-b{padding:12px 14px} .sign-b h4{margin:0 0 4px;font-size:18px} .sign-b p{margin:0 0 10px;font-size:13.5px;color:var(--ink2)}
+.sign-b .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.sign .x{color:#fff;opacity:.8}
+/* lesson view */
+.strip{display:flex;align-items:center;gap:12px;margin:16px 24px 0;padding:10px 16px;font-size:14px}
+.stops{display:flex;align-items:center;flex:1;min-width:0}
+.stops i{flex:1;height:3px;background:repeating-linear-gradient(90deg,var(--idle) 0 4px,transparent 4px 9px);min-width:14px} .stops i.on{background:var(--c)}
+.stop{display:flex;align-items:center;gap:8px;flex:none}
+.stop span{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--idle);display:grid;place-items:center;font:700 11px 'JetBrains Mono';background:var(--card)}
+.stop.done span{background:var(--c);border-color:var(--c);color:#fff} .stop.cur span{border-color:var(--orange);box-shadow:0 0 0 5px color-mix(in srgb,var(--orange) 20%,transparent)}
+.stop em{font-style:normal;font-weight:700;color:var(--orange);white-space:nowrap}
+.lesson{display:grid;grid-template-columns:1fr 380px;gap:20px;padding:20px 24px 160px;align-items:start}
+.sim{max-width:1000px;margin:0 auto;overflow:hidden} .sim svg{display:block;width:100%;height:auto}
+.panel{padding:18px 20px;position:sticky;top:76px} .panel h3{margin:2px 0 10px;font-size:24px}
+.task{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}
+.sw{position:fixed;right:16px;bottom:16px;z-index:50;background:#111827;color:#f9fafb;border-radius:14px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.3);width:430px;font:500 12px Inter}
+.sw .bs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0}
+.sw .bs button{padding:5px 2px;border-radius:8px;border:1px solid #374151;background:#1f2937;color:#d1d5db;font-size:11px;line-height:1.2}
+.sw .bs button b{display:block;font-size:14px;color:#fff} .sw .bs .on{background:#f9fafb;color:#111827} .sw .bs .on b{color:#111827}
+.sw .hd{color:#9ca3af;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand" onclick="show('home')"><i></i>Sysdesign</div>
+  <div class="prog" id="prog"></div>
+  <div class="filter">⌕ Filter lessons</div>
+  <nav class="outline" id="outline"></nav>
+</aside>
+<main>
+  <div class="top"><span id="crumb"><b>Home</b></span><span class="grow"></span>
+    <div class="views"><button id="vHome" class="on" onclick="show('home')">Home</button><button id="vLesson" onclick="show('lesson')">Lesson</button></div></div>
+  <section class="view on" id="home"><div class="home"><div class="card cont" id="cont"></div><div class="card map" id="map"></div></div></section>
+  <section class="view" id="lesson">
+    <div class="card strip" id="strip"></div>
+    <div class="lesson">
+      <div class="card sim" id="sim"></div>
+      <div class="card panel"><div class="k">Part 3 of 6</div><h3>Build</h3><div class="task"><b>The job.</b> Peak 3,000 req/s, survive losing one server, under $700/month.</div></div>
+    </div>
+  </section>
+</main>
+<div class="sw"><div class="hd">Guide versions · keys 1–5</div><div class="bs" id="bs"></div><div id="idea"></div></div>
+
+<script>
+const VERSIONS = [
+  { name: 'Guide', idea: 'The one you liked, fixed: labels clear the ring, harder lessons climb more, and the times match everywhere.' },
+  { name: 'Terrain', idea: 'Same guide, but the map is real land: contour rings rising to the summit, a river with a bridge, pine trees, and a tent at each camp you’ve finished.' },
+  { name: 'Briefing', idea: 'No repeated Continue card. The panel is a mission briefing: the job, a mini diagram of what you’ll build, and the 6 parts. Click a part to jump straight in.' },
+  { name: 'Signpost', idea: 'No side panel. The trail zig-zags across the full width so long sections fit on screen. Click a pin and a signpost opens beside it.' },
+  { name: 'Leg', idea: 'The selected lesson unfolds on the trail itself: its 6 parts become small stops on the path to the next waypoint, so you see where you are inside it.' },
+]
+const PARTS = ['Problem', 'Learn', 'Build', 'Submit', 'Math', 'Check']
+const PART_DESC = { Problem: 'See what breaks', Learn: 'The idea in 2 minutes', Build: 'Design it in the simulator', Submit: 'Run it under real load', Math: 'Check it with numbers', Check: 'Quick quiz chain' }
+const BLURB = {
+  'Your First Server': 'Put a small shop online with one server, then watch where it starts to break.',
+  'One Server Isn’t Enough': 'Find the limit of one machine, and why buying a bigger one only goes so far.',
+  'Load Balancing': 'Spread traffic across several servers and keep the shop open when one dies.',
+  'Caching': 'Answer repeat requests from memory so pages come back faster and cheaper.',
+  'Rate Limiting': 'Stop one noisy client from slowing the shop down for everyone else.',
+  'When a Server Dies': 'Health checks and failover: notice a dead server and route around it.',
+  'Message Queues': 'Let work wait in line so a sudden spike doesn’t knock anything over.',
+  'CDNs': 'Serve images from close to each shopper, wherever they are in the world.',
+  'Read Replicas': 'Copy the database so lots of reads don’t slow down the writes.',
+  'Sharding': 'Split data across machines when one database can’t hold it all.',
+  'Autoscaling': 'Add servers when traffic rises and remove them when it falls.',
+  'Retries & Backoff': 'Retry failed calls safely, without turning a blip into an outage.',
+  'Estimates': 'Quick back-of-envelope maths for traffic, storage and cost.',
+  'Zones & Regions': 'Keep running when a whole data centre goes dark.',
+  'Circuit Breakers': 'Fail fast when something you depend on is down, then recover.',
+}
+const JOB = {
+  'Your First Server': 'Get the shop online for 200 req/s on one server, under $100/month.',
+  'One Server Isn’t Enough': 'Traffic hits 1,500 req/s. Keep replies under 200 ms.',
+  'Load Balancing': 'Peak 3,000 req/s, survive losing one server, under $700/month.',
+  'Caching': 'Get average replies under 50 ms without adding servers.',
+  'Rate Limiting': 'One client sends 5,000 req/s. Keep everyone else fast.',
+  'When a Server Dies': 'A server dies at peak. Lose fewer than 1% of requests.',
+}
+const DK = { 'Your First Server': 'one', 'One Server Isn’t Enough': 'big', 'Load Balancing': 'lb', 'Caching': 'cache', 'Rate Limiting': 'rate', 'When a Server Dies': 'dies' }
+const SECTIONS = [
+  { t: 'Scaling basics', h: 0, lessons: ['Your First Server', 'One Server Isn’t Enough', 'Load Balancing', 'Caching', 'Rate Limiting', 'When a Server Dies'], done: 2, cur: 2 },
+  { t: 'Going further', h: 1, lessons: ['Message Queues', 'CDNs', 'Read Replicas', 'Sharding', 'Autoscaling', 'Retries & Backoff', 'Estimates', 'Zones & Regions', 'Circuit Breakers'], done: 0 },
+  { t: 'Data & storage', h: 2, lessons: ['SQL vs NoSQL', 'Indexes', 'Storage Engines', 'Replication', 'Consistent Hashing', 'Unique IDs at Scale', 'CAP & Consistency', 'Consensus & Leaders', 'Transactions & Isolation Levels', 'Files & Media'], done: 1 },
+  { t: 'Communication', h: 3, lessons: ['REST', 'Pub/Sub', 'Real-time Updates', 'gRPC', 'Webhooks'], done: 0 },
+  { t: 'Reliability', h: 4, lessons: ['Observability', 'Timeouts', 'Bulkheads', 'Degradation', 'Chaos Testing', 'Incidents'], done: 0 },
+  { t: 'Architecture', h: 5, lessons: ['Monolith vs Microservices', 'Service Discovery', 'Sagas', 'Batch & Stream', 'Stateless Services', 'API Gateways', 'Feature Flags', 'Multi-tenancy'], done: 0 },
+  { t: 'Security', h: 6, lessons: ['Authentication', 'Authorization', 'Encryption', 'DDoS'], done: 0 },
+  { t: 'Whole systems', h: 7, lessons: ['URL Shortener', 'News Feed', 'Chat', 'Ride Sharing', 'Video Streaming', 'Autocomplete', 'Payments', 'Notifications'], done: 0 },
+]
+const Q = new URLSearchParams(location.search)
+let ver = Number(Q.get('v')) || Number(localStorage.getItem('guide-ver')) || 1
+let sel = Math.max(0, (Number(Q.get('sec')) || 1) - 1), focus = Q.has('f') ? Number(Q.get('f')) - 1 : null, signOpen = Q.has('f')
+SECTIONS.forEach((s, i) => { s.open = i === sel })
+const hue = i => `var(--h${i})`
+const tr = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t
+const nextOf = s => s.cur ?? s.done
+const GAIN = { Easy: 120, Moderate: 180, Hard: 260 }
+
+function lessons(s) {
+  const n = s.lessons.length, nx = nextOf(s); let alt = 200
+  return s.lessons.map((t, k) => {
+    const diff = k < 2 ? 'Easy' : k < n - 2 ? 'Moderate' : 'Hard'
+    if (k) alt += GAIN[diff]
+    const min = 12 + ((k * 5 + s.h * 3) % 4) * 3, parts = k < s.done ? 6 : (k === nx && s.cur != null ? 2 : 0)
+    return { t, k, diff, alt, min, parts, left: Math.round(min * (6 - parts) / 6), st: k < s.done ? 'done' : k === nx ? 'cur' : 'idle',
+      blurb: BLURB[t] || `Build ${t} in the simulator, then prove your design with the numbers.`,
+      job: JOB[t] || `Design ${t} for the shop at peak load, within budget.`, score: k < s.done ? [100, 83, 92][k % 3] : null }
+  })
+}
+const action = l => l.st === 'done' ? 'Review' : l.parts ? `Continue at ${PARTS[l.parts]}` : 'Start'
+const timeTxt = l => l.st === 'done' ? `${l.min} min` : l.parts ? `${l.left} min left` : `${l.min} min`
+const pdots = l => `<span class="pdots">${PARTS.map((p, i) => `<i class="${i < l.parts ? 'on' : i === l.parts && l.st === 'cur' ? 'now' : ''}" title="${p}"></i>`).join('')}</span>`
+const status = l => l.st === 'done' ? `<span class="st-done">✓ ${l.score}%</span>` : l.st === 'cur' ? `<span class="st-cur">● ${l.parts ? 'In progress' : 'Up next'}</span>` : ''
+const partState = (l, i) => i < l.parts ? 'on' : i === l.parts && l.st === 'cur' ? 'now' : ''
+
+function pin(x, y, l, last, noFocus) {
+  const f = l.st === 'done' ? '#3f7d3a' : l.st === 'cur' ? '#e8590c' : '#fffdf6', sk = l.st === 'idle' ? '#8a6a43' : '#2f2a20'
+  return `${last ? `<path d="M${x + 14} ${y - 18}v-34" stroke="#5d5444" stroke-width="2"/><path d="M${x + 14} ${y - 52}l22 7-22 7z" fill="#c0392b"/>` : ''}
+    ${l.st === 'cur' ? `<circle class="pulse" cx="${x}" cy="${y - 6}" r="16" fill="none" stroke="#e8590c" stroke-width="3"/>` : ''}
+    ${focus === l.k && !noFocus ? `<circle class="focus" cx="${x}" cy="${y - 6}" r="25" fill="none" stroke="#2f2a20" stroke-width="2" stroke-dasharray="4 6"/>` : ''}
+    <path class="pinb" d="M${x} ${y + 20} C${x - 9} ${y + 8} ${x - 15} ${y + 1} ${x - 15} ${y - 6} A15 15 0 1 1 ${x + 15} ${y - 6} C${x + 15} ${y + 1} ${x + 9} ${y + 8} ${x} ${y + 20}Z" fill="${f}" stroke="${sk}" stroke-width="2"/>
+    <text x="${x}" y="${y - 2}" text-anchor="middle" class="pn ${l.st}">${l.st === 'done' ? '✓' : l.k + 1}</text>`
+}
+const vSeg = (p, q) => { const c = (q[1] - p[1]) / 2; return ` C${p[0]} ${p[1] + c} ${q[0]} ${q[1] - c} ${q[0]} ${q[1]}` }
+const bez = (p, q, t) => { const c = (q[1] - p[1]) / 2, P = [p, [p[0], p[1] + c], [q[0], q[1] - c], q], u = 1 - t
+  return [0, 1].map(i => u * u * u * P[0][i] + 3 * u * u * t * P[1][i] + 3 * u * t * t * P[2][i] + t * t * t * P[3][i]) }
+const pathOf = (pts, seg) => pts.reduce((d, q, i) => i ? d + seg(pts[i - 1], q) : `M${q[0]} ${q[1]}`, '')
+function trailPaths(pts, s, seg) {
+  return `<path d="${pathOf(pts, seg)}" fill="none" stroke="#8a6a43" stroke-width="3" stroke-dasharray="9 7" stroke-linecap="round"/>
+    ${s.done ? `<path d="${pathOf(pts.slice(0, s.done + 1), seg)}" fill="none" stroke="#3f7d3a" stroke-width="5" stroke-linecap="round"/>` : ''}`
+}
+function pinLabels(x, y, l) { // labels pushed further out when focused, so they clear the ring
+  const right = x < 350, off = focus === l.k ? 40 : 28, tx = right ? x + off : x - off, a = right ? 'start' : 'end'
+  return `<text x="${tx}" y="${y - 8}" text-anchor="${a}" style="font:700 15px Bitter;fill:${focus === l.k ? '#c2410c' : '#2f2a20'}">${l.t}</text>
+    <text x="${tx}" y="${y + 10}" text-anchor="${a}" style="font:500 11px 'JetBrains Mono';fill:#7a705c">${l.st === 'done' ? `✓ ${l.score}% · ` : l.st === 'cur' ? 'You are here · ' : ''}${timeTxt(l)} · ▲ ${l.alt.toLocaleString()} m</text>`
+}
+const wavyX = k => 350 + Math.sin(k * 1.25 + .5) * 215
+
+/* ── panels ── */
+function guidePanel(s, L) {
+  const l = L[focus], nxt = L[focus + 1]
+  return `<div class="guide"><div class="k">Waypoint ${l.k + 1} · ${l.diff} · ▲ ${l.alt.toLocaleString()} m</div><h3>${l.t}</h3><p>${l.blurb}</p>
+    <ul class="plist">${PARTS.map((p, i) => `<li class="${partState(l, i)}" onclick="show('lesson')" title="Open at ${p}"><i>${i < l.parts ? '✓' : ''}</i>${p}</li>`).join('')}</ul>
+    <div class="meta" style="margin-bottom:12px"><span>⏱ ${timeTxt(l)}</span>${l.score ? `<span class="st-done">Best ${l.score}%</span>` : ''}<span>${l.parts}/6 parts</span></div>
+    <button class="btn" onclick="show('lesson')">${action(l)} →</button>
+    ${nxt ? `<div class="gnext">Next on the trail: <a onclick="setFocus(${l.k + 1})">${nxt.t} →</a></div>` : `<div class="gnext">🚩 Summit: finishing this completes ${s.t}.</div>`}</div>`
+}
+function briefPanel(s, L) {
+  const l = L[focus], nxt = L[focus + 1]
+  return `<div class="guide brief"><div class="k">Briefing · Waypoint ${l.k + 1} · ${l.diff}</div><h3>${l.t}</h3>
+    <div class="job"><b>The job</b>${l.job}</div>
+    <div class="diag">${diag(l.t)}</div>
+    <p>${l.blurb}</p>
+    <ol class="parts2">${PARTS.map((p, i) => `<li class="${partState(l, i)}" onclick="show('lesson')"><i>${i < l.parts ? '✓' : i + 1}</i><b>${p}</b><span>${PART_DESC[p]}</span><em>›</em></li>`).join('')}</ol>
+    <div style="display:flex;align-items:center;gap:10px"><button class="btn" onclick="show('lesson')">${action(l)} →</button><span class="meta"><span>⏱ ${timeTxt(l)}</span>${l.score ? `<span class="st-done">Best ${l.score}%</span>` : ''}</span></div>
+    ${nxt ? `<div class="gnext">Next on the trail: <a onclick="setFocus(${l.k + 1})">${nxt.t} →</a></div>` : `<div class="gnext">🚩 Summit: finishing this completes ${s.t}.</div>`}</div>`
+}
+function diag(t) {
+  const k = DK[t] || 'gen'
+  const U = `<circle cx="30" cy="55" r="15" fill="#eef4ff" stroke="#2563eb" stroke-width="2"/><path d="M24 53q3-3 6 0M31 53q3-3 6 0M25 60q6 5 11 0" stroke="#2563eb" stroke-width="1.8" fill="none" stroke-linecap="round"/><text x="30" y="86" text-anchor="middle" class="dl">shoppers</text>`
+  const S = (x, y, w, label, c = '#22c55e', bg = '#eafaf2', bar = .6) => `<rect x="${x}" y="${y}" width="${w}" height="26" rx="6" fill="${bg}" stroke="${c}" stroke-width="1.5"/><text x="${x + 8}" y="${y + 12}" class="dl" style="fill:#1f2937">${label}</text><rect x="${x + 8}" y="${y + 17}" width="${w - 16}" height="4" rx="2" fill="#e5e7eb"/><rect x="${x + 8}" y="${y + 17}" width="${(w - 16) * bar}" height="4" rx="2" fill="${c}"/>`
+  const G = (x, label, c = '#7c3aed', bg = '#f4efff') => `<rect x="${x}" y="40" width="60" height="30" rx="7" fill="${bg}" stroke="${c}" stroke-width="1.5"/><text x="${x + 30}" y="59" text-anchor="middle" class="dl" style="fill:${c}">${label}</text>`
+  const Ln = (x1, y1, x2, y2, c = '#3b82f6', cls = 'flow') => `<path class="${cls}" d="M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>`
+  const D = {
+    one: Ln(46, 55, 130, 55) + U + S(130, 42, 100, 'Server', '#22c55e', '#eafaf2', .5),
+    big: Ln(46, 55, 120, 55, '#ef4444') + U + S(120, 42, 120, 'Big server', '#ef4444', '#fef2f2', .96) + `<text x="180" y="86" text-anchor="middle" class="dl" style="fill:#dc2626">96% busy</text>`,
+    lb: Ln(46, 55, 110, 55) + [16, 45, 74].map(y => Ln(170, 55, 200, y + 13)).join('') + U + G(110, 'Balancer') + ['A', 'B', 'C'].map((n, i) => S(200, 16 + i * 29, 88, 'Server ' + n)).join(''),
+    cache: Ln(46, 55, 105, 55) + Ln(165, 55, 200, 55, '#94a3b8') + U + G(105, 'Cache', '#d97706', '#fff7e6') + S(200, 42, 88, 'Server', '#22c55e', '#eafaf2', .25) + `<text x="135" y="86" text-anchor="middle" class="dl" style="fill:#b45309">80% hits</text>`,
+    rate: Ln(46, 55, 110, 55) + Ln(170, 55, 200, 55) + U + `<circle cx="52" cy="26" r="9" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>` + Ln(60, 30, 110, 48, '#dc2626') + G(110, 'Limiter', '#dc2626', '#fef2f2') + S(200, 42, 88, 'Server'),
+    dies: Ln(46, 55, 110, 55) + Ln(170, 55, 200, 29) + Ln(170, 55, 200, 87) + `<path d="M170 55 L200 58" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="3 4"/>` + U + G(110, 'Balancer') + S(200, 16, 88, 'Server A') + S(200, 45, 88, 'Server B', '#dc2626', '#fef2f2', 0) + `<path d="M268 50l10 12M278 50l-10 12" stroke="#dc2626" stroke-width="2.5"/>` + S(200, 74, 88, 'Server C'),
+    gen: Ln(46, 55, 110, 55) + Ln(170, 55, 215, 55) + U + G(110, tr(t, 11), '#8a6a43', '#f6efe1') + `<ellipse cx="245" cy="42" rx="26" ry="7" fill="#eef2f7" stroke="#64748b" stroke-width="1.5"/><path d="M219 42v26a26 7 0 0 0 52 0V42" fill="#eef2f7" stroke="#64748b" stroke-width="1.5"/><text x="245" y="62" text-anchor="middle" class="dl">data</text>`,
+  }
+  return `<svg viewBox="0 0 300 100">${D[k]}</svg>`
+}
+
+/* ── terrain decoration ── */
+function blob(cx, cy, rx, ry, seed) {
+  let d = ''; for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, w = 1 + .08 * Math.sin(3 * a + seed) + .05 * Math.sin(5 * a + seed * 2)
+    d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rx * w).toFixed(1) + ' ' + (cy + Math.sin(a) * ry * w).toFixed(1) }
+  return d + 'Z'
+}
+const pine = (x, y) => `<polygon points="${x},${y - 16} ${x + 8},${y - 3} ${x + 4},${y - 3} ${x + 11},${y + 8} ${x - 11},${y + 8} ${x - 4},${y - 3} ${x - 8},${y - 3}" fill="#7f9c5e" stroke="#56753d" stroke-width="1"/><rect x="${x - 1.5}" y="${y + 8}" width="3" height="5" fill="#6b4f2a"/>`
+const tent = (x, y) => `<polygon points="${x - 13},${y + 9} ${x},${y - 10} ${x + 13},${y + 9}" fill="#d98b3a" stroke="#8a4b16" stroke-width="1.5"/><path d="M${x} ${y - 10}V${y + 9}M${x} ${y + 9}l-4 -8" stroke="#8a4b16" stroke-width="1.2" fill="none"/>`
+function terrain(pts, W, H, L) {
+  const [sx, sy] = pts[pts.length - 1], n = pts.length, m = Math.max(1, Math.floor(n / 2))
+  let out = [55, 95, 140, 190, 245].map((r, i) => `<path d="${blob(sx, sy - 8, r * 1.3, r * .75, i)}" fill="${i === 0 ? '#ece2c9' : 'none'}" stroke="#ddd0b0" stroke-width="1.3"/>`).join('')
+  const hx = sx < 350 ? 560 : 140, hy = Math.min(H * .3, 260)
+  out += [40, 75, 115].map((r, i) => `<path d="${blob(hx, hy, r * 1.2, r * .8, i + 3)}" fill="none" stroke="#e3d8bd" stroke-width="1.2"/>`).join('')
+  if (n > 2) { // river crossing between the middle waypoints, with a bridge
+    const [bx, by] = bez(pts[m - 1], pts[m], .5)
+    let d = ''; for (let x = -10; x <= W + 10; x += 20) d += (x > -10 ? 'L' : 'M') + x + ' ' + (by + 14 * Math.sin((x - bx) / 55)).toFixed(1)
+    out += `<path d="${d}" fill="none" stroke="#b7d5e4" stroke-width="16" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#d6e9f2" stroke-width="5"/>
+      <g transform="translate(${bx} ${by})"><rect x="-18" y="-10" width="36" height="20" rx="2" fill="#b08a5a" stroke="#6b4f2a" stroke-width="1.5"/>${[-9, 0, 9].map(o => `<path d="M${o} -10v20" stroke="#6b4f2a" stroke-width="1"/>`).join('')}</g>`
+  }
+  pts.forEach(([x, y], k) => { const side = x < 350 ? -1 : 1, tx = Math.min(W - 24, Math.max(24, x + side * 100))
+    out += pine(tx - 12, y + 2) + pine(tx + 8, y - 6) + pine(tx + 16, y + 10)
+    if (L[k].st === 'done') out += tent(x + side * 48, y + 6) })
+  return out
+}
+
+/* ── the five map renderers ── */
+const R = {
+  1(s, L) {
+    const gap = 92, pts = L.map((_, k) => [wavyX(k), 50 + k * gap])
+    return `<div class="mapgrid"><div class="mapbox"><svg viewBox="0 0 700 ${40 + L.length * gap}">${trailPaths(pts, s, vSeg)}
+      ${L.map((l, k) => `<g class="node" onclick="setFocus(${k})"><title>${l.t}</title>${pin(...pts[k], l, k === L.length - 1)}${pinLabels(...pts[k], l)}</g>`).join('')}</svg></div>${guidePanel(s, L)}</div>`
+  },
+  2(s, L) {
+    const gap = 100, W = 700, H = 50 + L.length * gap, pts = L.map((_, k) => [wavyX(k), 56 + k * gap])
+    return `<div class="mapgrid"><div class="mapbox"><svg viewBox="0 0 ${W} ${H}">${terrain(pts, W, H, L)}${trailPaths(pts, s, vSeg)}
+      ${L.map((l, k) => `<g class="node" onclick="setFocus(${k})"><title>${l.t}</title>${pin(...pts[k], l, k === L.length - 1)}${pinLabels(...pts[k], l)}</g>`).join('')}</svg></div>${guidePanel(s, L)}</div>`
+  },
+  3(s, L) {
+    const gap = 92, pts = L.map((_, k) => [wavyX(k), 50 + k * gap])
+    return `<div class="mapgrid"><div class="mapbox"><svg viewBox="0 0 700 ${40 + L.length * gap}">${trailPaths(pts, s, vSeg)}
+      ${L.map((l, k) => `<g class="node" onclick="setFocus(${k})"><title>${l.t}</title>${pin(...pts[k], l, k === L.length - 1)}${pinLabels(...pts[k], l)}</g>`).join('')}</svg></div>${briefPanel(s, L)}</div>`
+  },
+  4(s, L) {
+    const W = 1000, cols = 4, rowH = 190, n = L.length, rows = Math.ceil(n / cols), H = rows * rowH + 10
+    const pos = k => { const r = Math.floor(k / cols), c = k % cols, cc = r % 2 ? cols - 1 - c : c; return [125 + cc * 250, 70 + r * rowH, r, cc] }
+    const pts = L.map((_, k) => pos(k).slice(0, 2))
+    const seg = (p, q) => { if (p[1] === q[1]) { const dx = (q[0] - p[0]) / 2; return ` C${p[0] + dx} ${p[1]} ${q[0] - dx} ${q[1]} ${q[0]} ${q[1]}` }
+      const side = p[0] > W / 2 ? 1 : -1; return ` C${p[0] + side * 95} ${p[1]} ${q[0] + side * 95} ${q[1]} ${q[0]} ${q[1]}` }
+    const svg = `<svg viewBox="0 0 ${W} ${H}">${trailPaths(pts, s, seg)}
+      ${L.map((l, k) => { const [x, y] = pts[k]; return `<g class="node" onclick="openSign(${k})"><title>${l.t}</title>${pin(x, y, l, k === n - 1, !signOpen)}
+        <text x="${x}" y="${y + 44}" text-anchor="middle" style="font:700 14.5px Bitter;fill:${signOpen && focus === k ? '#c2410c' : '#2f2a20'}">${tr(l.t, 26)}</text>
+        <text x="${x}" y="${y + 61}" text-anchor="middle" style="font:500 11px 'JetBrains Mono';fill:#7a705c">${l.st === 'done' ? `✓ ${l.score}% · ` : l.st === 'cur' ? 'You are here · ' : ''}${timeTxt(l)}</text></g>` }).join('')}</svg>`
+    let card = ''
+    if (signOpen) {
+      const l = L[focus], [x, y, r, cc] = pos(focus), left = cc >= 2, last = r === rows - 1 && rows > 1, nxt = L[focus + 1]
+      const ty = r === 0 ? '-34px' : last ? 'calc(-100% + 30px)' : '-50%'
+      card = `<div class="sign ${left ? 'left' : ''}" style="left:calc(${x / W * 100}% ${left ? '- 30px' : '+ 30px'});top:${y / H * 100}%;transform:translate(${left ? '-100%' : '0'},${ty})">
+        <div class="sign-h" style="clip-path:${left ? 'polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)' : 'polygon(14px 0,100% 0,100% 100%,14px 100%,0 50%)'}"><span>Waypoint ${l.k + 1} · ${l.diff}</span><button class="x" onclick="closeSign()">✕</button></div>
+        <div class="sign-b"><h4>${l.t}</h4><p>${l.blurb}</p>
+          <div class="row">${pdots(l)}<span class="meta"><span>⏱ ${timeTxt(l)}</span>${l.score ? `<span class="st-done">${l.score}%</span>` : ''}</span></div>
+          <div class="row"><button class="btn sm" onclick="show('lesson')">${action(l)} →</button>${nxt ? `<a class="meta" style="cursor:pointer;color:var(--accent-text)" onclick="openSign(${focus + 1})">Next: ${tr(nxt.t, 16)} →</a>` : '<span class="meta">🚩 Summit</span>'}</div></div></div>`
+    }
+    return `<div class="spwrap">${svg}${card}</div>`
+  },
+  5(s, L) {
+    const base = 92, legH = 260, n = L.length, ys = [50]
+    for (let k = 1; k < n; k++) ys.push(ys[k - 1] + (k - 1 === focus ? legH : base))
+    const pts = L.map((_, k) => [wavyX(k), ys[k]]), l = L[focus]
+    const lastFocus = focus === n - 1, end = lastFocus ? [350, ys[n - 1] + legH] : pts[focus + 1]
+    const H = (lastFocus ? end[1] + 40 : ys[n - 1] + 50)
+    const p = pts[focus], band = `<path d="M${p[0]} ${p[1]}${vSeg(p, end)}" fill="none" stroke="#efe3c6" stroke-width="26" stroke-linecap="round"/>`
+    const legLine = lastFocus ? `<path d="M${p[0]} ${p[1]}${vSeg(p, end)}" fill="none" stroke="#8a6a43" stroke-width="3" stroke-dasharray="9 7"/>` : ''
+    const marks = PARTS.map((pn, i) => {
+      const [mx, my] = bez(p, end, (i + 1) / 7), st = partState(l, i), right = mx <= 350
+      const f = st === 'on' ? '#3f7d3a' : st === 'now' ? '#fff' : '#fffdf6', sk = st === 'on' ? '#2f2a20' : st === 'now' ? '#e8590c' : '#8a6a43'
+      return `<g class="node" onclick="show('lesson')"><title>Open at ${pn}</title>${st === 'now' ? `<circle class="pulse" cx="${mx}" cy="${my}" r="9" fill="none" stroke="#e8590c" stroke-width="2.5"/>` : ''}
+        <circle cx="${mx}" cy="${my}" r="9" fill="${f}" stroke="${sk}" stroke-width="2.2"/><text x="${mx}" y="${my + 3.5}" text-anchor="middle" style="font:800 9px 'JetBrains Mono';fill:${st === 'on' ? '#fff' : sk}">${st === 'on' ? '✓' : i + 1}</text>
+        <text x="${right ? mx + 16 : mx - 16}" y="${my + 4}" text-anchor="${right ? 'start' : 'end'}" style="font:${st === 'now' ? 700 : 600} 12px Inter;fill:${st === 'now' ? '#c2410c' : st === 'on' ? '#2f6b2b' : '#5d5444'}">${pn}<tspan style="font:500 10.5px 'JetBrains Mono';fill:#7a705c"> · ${PART_DESC[pn]}</tspan></text></g>`
+    }).join('')
+    const summit = lastFocus ? `<path d="M${end[0]} ${end[1]}v-30" stroke="#5d5444" stroke-width="2"/><path d="M${end[0]} ${end[1] - 30}l22 7-22 7z" fill="#c0392b"/><text x="${end[0] + 28}" y="${end[1] - 14}" style="font:700 14px Bitter;fill:#2f2a20">Summit</text>` : ''
+    return `<div class="mapgrid"><div class="mapbox"><svg viewBox="0 0 700 ${H}">${band}${legLine}${trailPaths(pts, s, vSeg)}${marks}${summit}
+      ${L.map((x, k) => `<g class="node" onclick="setFocus(${k})"><title>${x.t}</title>${pin(...pts[k], x, k === n - 1 && !lastFocus)}${pinLabels(...pts[k], x)}</g>`).join('')}</svg></div>${guidePanel(s, L)}</div>`
+  },
+}
+
+const SIM = `<svg viewBox="0 0 760 420"><rect width="760" height="420" fill="#fff"/>
+<path class="flow" d="M150 210 L320 210" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" fill="none"/>
+<path class="flow" d="M400 210 C500 210 500 110 590 110" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" fill="none"/>
+<path class="flow" d="M400 210 L590 210" stroke="#10b981" stroke-width="5" stroke-linecap="round" fill="none"/>
+<path class="flow" d="M400 210 C500 210 500 310 590 310" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" fill="none"/>
+<g transform="translate(70 165)"><rect width="90" height="90" rx="16" fill="#eef4ff" stroke="#c7d7fb"/><text x="45" y="52" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#1e40af">shoppers</text></g>
+<g transform="translate(320 175)"><rect width="80" height="70" rx="14" fill="#f4efff" stroke="#dccbff"/><text x="40" y="40" text-anchor="middle" font-family="Inter" font-weight="600" font-size="11" fill="#5b21b6">Balancer</text></g>
+${['A', 'B', 'C'].map((n, i) => `<g transform="translate(590 ${85 + i * 100})"><rect width="120" height="50" rx="12" fill="#eafaf2" stroke="#a7e3c4"/><text x="14" y="30" font-family="Inter" font-size="12" font-weight="600" fill="#14532d">Server ${n}</text></g>`).join('')}</svg>`
+
+function render() {
+  const all = SECTIONS.reduce((a, s) => a + s.lessons.length, 0), done = SECTIONS.reduce((a, s) => a + s.done, 0)
+  document.getElementById('prog').innerHTML = `<b>${done} of ${all}</b> lessons done<div class="mk" style="--c:var(--accent);width:100%;height:7px;margin-top:8px"><i style="width:${done / all * 100}%"></i></div>`
+  document.getElementById('outline').innerHTML = SECTIONS.map((s, i) => `
+    <div class="sec ${s.open ? 'open' : ''}" style="--c:${hue(s.h)}">
+      <button onclick="toggle(${i})"><span class="badge" style="background:${hue(s.h)}">${i + 1}</span><span class="t">${s.t}</span>
+        <span class="mk"><i style="width:${s.done / s.lessons.length * 100}%"></i></span><span class="n">${s.done}/${s.lessons.length}</span><span class="chev">›</span></button>
+      ${s.open ? `<div class="lessons">${s.lessons.map((l, k) => `<div class="les ${k < s.done ? 'done' : ''} ${k === s.cur ? 'cur' : ''}" onclick="pickLesson(${i},${k})" title="${l}"><span class="dot"></span>${l}</div>`).join('')}</div>` : ''}
+    </div>`).join('')
+  const s = SECTIONS[sel], L = lessons(s)
+  if (focus === null || focus >= L.length) focus = nextOf(s)
+  const c0 = lessons(SECTIONS[0])[SECTIONS[0].cur]
+  const cont = document.getElementById('cont')
+  cont.style.display = ver === 3 ? 'none' : ''
+  cont.innerHTML = `<div class="grow"><div class="k">Continue · Scaling basics</div><h2>${c0.t}</h2><div style="color:var(--ink2);font-size:14px">Part ${c0.parts + 1} of 6 · ${PARTS[c0.parts]} · about ${c0.left} min left</div></div><button class="btn" onclick="show('lesson')">Resume →</button>`
+  document.getElementById('map').innerHTML = `<header><span class="badge" style="background:${hue(s.h)}">${sel + 1}</span><h2>${s.t}</h2><span class="grow"></span>
+    <div class="stats"><span>${s.done}/${L.length} waypoints</span><span>⏱ ~${L.reduce((a, l) => a + l.left, 0)} min to summit</span><span>▲ ${L[L.length - 1].alt.toLocaleString()} m</span></div>
+    ${ver === 3 ? `<button class="btn sm" onclick="show('lesson')">Resume ${c0.t} →</button>` : ''}</header>` + R[ver](s, L)
+  const s0 = SECTIONS[0]
+  document.getElementById('strip').innerHTML = `<span class="badge" style="background:${hue(0)}">1</span><b>${s0.t}</b>
+    <div class="stops" style="--c:${hue(0)}">${s0.lessons.map((l, k) => `${k ? `<i class="${k <= s0.done ? 'on' : ''}"></i>` : ''}<button class="stop ${k < s0.done ? 'done' : ''} ${k === s0.cur ? 'cur' : ''}" title="${l}"><span>${k < s0.done ? '✓' : k + 1}</span>${k === s0.cur ? `<em>${l}</em>` : ''}</button>`).join('')}</div>
+    <button class="ghost" style="font-size:13px;padding:6px 12px" onclick="show('home')">See full map</button>`
+  document.getElementById('sim').innerHTML = SIM
+  document.getElementById('bs').innerHTML = VERSIONS.map((o, i) => `<button class="${i + 1 === ver ? 'on' : ''}" onclick="setVer(${i + 1})"><b>${i + 1}</b>${o.name}</button>`).join('')
+  document.getElementById('idea').textContent = VERSIONS[ver - 1].idea
+}
+function setFocus(k) { focus = k; render() }
+function openSign(k) { focus = k; signOpen = true; render() }
+function closeSign() { event.stopPropagation(); signOpen = false; render() }
+function pick(i) { sel = i; focus = null; signOpen = false; SECTIONS.forEach((x, k) => { x.open = k === i }); show('home') }
+function pickLesson(i, k) { if (sel !== i) pick(i); focus = k; signOpen = true; show('home') }
+function toggle(i) {
+  if (sel === i && SECTIONS[i].open && document.getElementById('home').classList.contains('on')) { SECTIONS[i].open = false; render(); return }
+  pick(i)
+}
+function setVer(n) { ver = n; localStorage.setItem('guide-ver', n); render() }
+function show(v) {
+  for (const id of ['home', 'lesson']) document.getElementById(id).classList.toggle('on', id === v)
+  document.getElementById('vHome').classList.toggle('on', v === 'home')
+  document.getElementById('vLesson').classList.toggle('on', v === 'lesson')
+  document.getElementById('crumb').innerHTML = v === 'home' ? '<b>Home</b>' : `<button class="back" onclick="show('home')">← Map</button> <a onclick="show('home')">Scaling basics</a> / <b>Load Balancing</b> / Build`
+  render()
+}
+addEventListener('keydown', e => { const n = Number(e.key); if (n >= 1 && n <= 5) setVer(n) })
+render(); if (location.hash === '#lesson') show('lesson')
+</script>
+</body>
+</html>
