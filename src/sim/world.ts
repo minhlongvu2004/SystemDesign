@@ -75,6 +75,11 @@ function fire(w: World, e: CaseEvent): void {
     if (s?.kind === 'server') s.lag = e.s
     return
   }
+  if (e.kind === 'flush') {
+    const c = w.nodes[e.node]
+    if (c?.kind === 'cache' && !(e.crash && w.specs[e.node].replica)) c.cold = { at: w.now, share: e.share, holdS: e.holdS, refillS: e.refillS, dup: e.dup }
+    return
+  }
   if (e.kind === 'revive') {
     const s = w.nodes[e.node]
     if (s && (s.kind === 'server' || s.kind === 'balancer')) Object.assign(s, { alive: true, killedAt: null, detected: false })

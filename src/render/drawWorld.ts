@@ -3,6 +3,7 @@ import { W, H } from '../sim/constants'
 import { EDGE } from '../sim/layout'
 import type { BalancerState, CacheState, LimiterState, NodeSpec, QueueState, ServerState, World } from '../sim/types'
 import { nextHop, poolUsed } from '../sim/ops'
+import { hitRateNow } from '../sim/blocks/cache'
 import type { Mood } from './mood'
 import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
 import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, QUEUE_CARD, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
@@ -165,7 +166,8 @@ function drawCache(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
   roundRect(ctx, p.x - 46, p.y - 38, 92, 76, 16, CACHE.fill, flash ? CACHE.icon : CACHE.stroke, flash ? 1.8 : 1.2)
   cacheIcon(ctx, p.x, p.y - 12, CACHE.icon)
   text(ctx, n.label, p.x, p.y + 14, '600 13px Inter', CACHE.text)
-  text(ctx, `${Math.round(c.hitRate * 100)}% hits`, p.x, p.y + 52, '11.5px Inter', CACHE.sub)
+  const now = c.cold ? hitRateNow(w, n.id) : c.hitRate
+  text(ctx, `${Math.round(now * 100)}% hits${c.cold ? ' · refilling' : ''}${n.replica && !c.cold ? ' · replica' : ''}`, p.x, p.y + 52, '11.5px Inter', c.cold ? DROP_DOT : CACHE.sub)
 }
 
 function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reducedMotion: boolean): void {

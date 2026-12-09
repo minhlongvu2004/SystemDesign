@@ -28,6 +28,10 @@ export interface NodeSpec {
   shares?: number[]
   /** Caches: share of requests answered from the cache (0..1). */
   hitRate?: number
+  /** Caches: when items go missing (see the 'flush' event), requests for an item someone is already fetching wait for that fetch instead of asking the database too. */
+  coalesce?: boolean
+  /** Caches: a warm copy takes over when the cache crashes, so a 'flush' event with `crash` loses nothing. */
+  replica?: boolean
   /** Bots: total requests per second, and how many separate bot clients send them. */
   rate?: number
   clients?: number
@@ -77,6 +81,10 @@ export type CaseEvent =
   | { at: number; kind: 'killBiggestServer' }
   /** From now on this server takes `s` extra seconds to answer each request (0 = back to normal). Requests wait; it doesn't refuse them. */
   | { at: number; kind: 'lag'; node: NodeId; s: number }
+  /** A cache loses items: `share` of all requests stop being hits. They stay lost for `holdS` seconds, then come back evenly over `refillS`.
+   *  `dup`: the share of those misses that ask for an item already being fetched (a cache with `coalesce` lets them wait instead).
+   *  `crash`: the cache itself restarted empty (a cache with a `replica` loses nothing). */
+  | { at: number; kind: 'flush'; node: NodeId; share: number; holdS: number; refillS: number; dup: number; crash?: boolean }
 
 export interface LiveStats {
   /** req/s served over the stats window */
@@ -200,6 +208,8 @@ export interface BalancerState {
 export interface CacheState {
   kind: 'cache'
   hitRate: number
+  /** items lost by a 'flush' event, while they come back */
+  cold: { at: number; share: number; holdS: number; refillS: number; dup: number } | null
   /** hit credit: a hit happens each time it reaches 1, so hits are exact and repeatable */
   credit: number
   hits: number
