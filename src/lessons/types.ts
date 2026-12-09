@@ -83,6 +83,8 @@ export interface Lesson {
     maxFailPct: number
     /** if set, a case also fails when replies average slower than this (ms) */
     maxMs?: number
+    /** if set, a case also fails when more requests than this were answered and then lost (a database died before copying them) */
+    maxLost?: number
     seed: number
     hint(d: Design, failedAt: number, r: CaseResult): ReactNode
     /** a monthly cost only the run can show (e.g. servers billed by the minute); it counts against the budget with the design's price */

@@ -103,6 +103,20 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
     line(ctx, LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.bezierCurveTo(x0 + 90, a.y, x1 - 90, b.y, x1, b.y) })
     text(ctx, 'writes', (x0 + x1) / 2, (a.y + b.y) / 2 - 10, '600 11px Inter', FAINT_TEXT)
   }
+  // an async copy trails the main database: a dashed link that isn't a request path
+  for (const n of nodes) {
+    if (!n.copies) continue
+    const a = w.pos[n.id], alive = (w.nodes[n.id] as ServerState).alive
+    for (const id of n.copies) {
+      const lag = w.specs[id]?.lagS ?? 0, b = w.pos[id]
+      if (lag <= 0 || !b) continue
+      const x0 = a.x + EDGE[n.kind] - 4, x1 = b.x - EDGE[w.specs[id].kind]
+      ctx.setLineDash([3, 5])
+      line(ctx, alive ? '#d97706' : LINK, 1.6, () => { ctx.moveTo(x0, a.y + 8); ctx.lineTo(x1, b.y + 8) })
+      ctx.setLineDash([])
+      text(ctx, `⟳ ${lag} s behind the main one`, x1 + 70, b.y + (b.y < a.y ? -34 : 36), '600 11px Inter', alive ? '#b45309' : FAINT_TEXT)
+    }
+  }
   for (const n of nodes) {
     if (n.kind === 'server' && !routed.has(n.id)) text(ctx, 'no route here', w.pos[n.id].x - EDGE.server - 70, w.pos[n.id].y, '12px Inter', FAINT_TEXT)
   }

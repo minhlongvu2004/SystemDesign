@@ -47,6 +47,7 @@ export function recordServe(w: World, serverId: NodeId, wait: number, client: Cl
   w.events.push({ t: w.now, type: 'serve', wait })
   w.counters.served++
   w.counters.waitSum += wait
+  w.recentServes?.push(w.now)
   const s = w.nodes[serverId] as ServerState
   if (s.kind === 'server') s.lastServe = w.now
   const shop = w.topology.nodes.find(n => n.kind === 'shoppers')

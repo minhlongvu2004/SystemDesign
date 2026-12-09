@@ -61,6 +61,11 @@ export interface NodeSpec {
    *  waiting until its own call timeout). After `failures` of them within `windowS` seconds the breaker opens: forwarded requests fail at
    *  once. After `cooldownS` it lets one trial request through; if that is answered in time it closes again. */
   breaker?: { slowS: number; failures: number; windowS: number; cooldownS: number }
+  /** Databases: copies of this one, in the order they’d take over. When it dies, the first copy still alive takes over, and requests
+   *  answered in the last `lagS` seconds of that copy were never copied: they count as lost. */
+  copies?: NodeId[]
+  /** Database copies: how far behind the main database this copy is (s); 0 or unset for a copy that confirms every write (synchronous). */
+  lagS?: number
   /** Extra network time (ms, there and back) to reach this part: how far away it is. */
   netMs?: number
   /** Fixed vertical position on the canvas (otherwise spread down the column). */
@@ -258,7 +263,9 @@ export interface World {
   /** server-seconds the autoscaler's extra servers have been switched on (what the cloud bills by the minute) */
   spareSec: number
   /** cumulative dots served / dropped since the world was created */
-  counters: { served: number; dropped: number; waitSum: number }
+  counters: { served: number; dropped: number; waitSum: number; lost: number }
+  /** when recent shopper requests were answered (only kept when some database has copies) */
+  recentServes: number[] | null
   /** current requests per second */
   traffic: number
   nextSpawn: number

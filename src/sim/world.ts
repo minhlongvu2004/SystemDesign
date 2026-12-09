@@ -16,7 +16,8 @@ export function createWorld(t: Topology, seed: number, scheduled: CaseEvent[] = 
   for (const n of t.nodes) if (n.autoscale) (n.to ?? []).slice(n.autoscale.min).forEach(id => { const s = nodes[id]; if (s?.kind === 'server') s.bootAt = null })
   return {
     now: 0, rng: createRng(seed), topology: t, specs, pos: layout(t), nodes,
-    dots: [], falling: [], events: [], spareSec: 0, counters: { served: 0, dropped: 0, waitSum: 0 },
+    dots: [], falling: [], events: [], spareSec: 0, counters: { served: 0, dropped: 0, waitSum: 0, lost: 0 },
+    recentServes: t.nodes.some(n => n.copies?.length) ? [] : null,
     traffic: 0, nextSpawn: Infinity, scheduled: [...scheduled].sort((a, b) => a.at - b.at),
     botTraffic: 0, botClients: 1, nextBotSpawn: Infinity,
     shopperPerClient: t.nodes.find(n => n.kind === 'shoppers')?.perClient ?? 3,
@@ -57,11 +58,25 @@ export function killNode(w: World, id: NodeId): void {
   if (!s || (s.kind !== 'server' && s.kind !== 'balancer') || !s.alive) return
   s.alive = false
   s.killedAt = w.now
+  loseUncopied(w, id)
   if (s.kind === 'server') {
     s.queue.length = 0
     s.busy = null
     s.lagging.length = 0
   }
+}
+
+/** A database with copies died: the copy that takes over is missing whatever it hadn't caught up on. */
+function loseUncopied(w: World, id: NodeId): void {
+  const copies = w.specs[id].copies
+  if (!copies?.length || !w.recentServes) return
+  const next = copies.find(c => { const s = w.nodes[c]; return s?.kind === 'server' && s.alive })
+  const lag = next ? (w.specs[next].lagS ?? 0) : 0
+  if (lag <= 0) return
+  const lost = w.recentServes.filter(t => t > w.now - lag).length
+  w.counters.lost += lost
+  const p = w.pos[id]
+  for (let i = 0; i < Math.min(lost, 24); i++) w.falling.push({ x: p.x + (i % 6) * 6 - 15, y: p.y - 10 + (i % 4) * 5, vx: -30 + (i % 7) * 10, vy: -70 - (i % 5) * 12, life: 1.4 })
 }
 
 function servers(w: World): [NodeId, ServerState][] {
@@ -162,6 +177,7 @@ export function stepWorld(w: World): void {
     f.life -= STEP * 1.1
   }
   w.falling = w.falling.filter(f => f.life > 0)
+  if (w.recentServes) { const old = w.now - 5; while (w.recentServes.length && w.recentServes[0] < old) w.recentServes.shift() }
   const cut = w.now - STATS_WINDOW_S
   let i = 0
   while (i < w.events.length && w.events[i].t < cut) i++

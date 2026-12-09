@@ -1,4 +1,4 @@
-import { NET_MS, STEP } from './constants'
+import { NET_MS, REQ_PER_DOT, STEP } from './constants'
 import { createWorld, setBots, setTraffic, stepWorld } from './world'
 import type { CaseEvent, Topology, World } from './types'
 
@@ -22,6 +22,10 @@ export interface TrafficCase {
   writeShare?: number
   /** this case allows a different share of failures than the lesson's default (e.g. while a part is down on purpose) */
   maxFailPct?: number
+  /** this case's reply-time limit instead of the lesson's (ms); null: no limit in this case */
+  maxMs?: number | null
+  /** most requests that may be answered and then lost (see NodeSpec.copies) in this case, instead of the lesson's default */
+  maxLost?: number
 }
 
 export interface CaseResult {
@@ -33,6 +37,8 @@ export interface CaseResult {
   dropped: number
   /** server-seconds the autoscaler's extra servers were on during the whole case */
   spareSec: number
+  /** requests answered and then lost when a database died before copying them, over the whole case */
+  lost?: number
 }
 
 export interface RunOptions {
@@ -43,6 +49,8 @@ export interface RunOptions {
   maxFailPct: number
   /** if set, a case also fails when the average reply time is above this (ms) */
   maxMs?: number
+  /** if set, a case also fails when more requests than this were answered and then lost */
+  maxLost?: number
 }
 
 export interface Run {
@@ -55,7 +63,7 @@ export interface Run {
   failedAt: number | null
   accepted: boolean
   /** counters at the moment measuring started in the current case */
-  mark: { served: number; dropped: number; waitSum: number } | null
+  mark: { served: number; dropped: number; waitSum: number; lost: number } | null
 }
 
 function freshWorld(o: RunOptions, i: number): World {
@@ -84,14 +92,18 @@ export function stepRun(r: Run): void {
   if (!r.mark && r.elapsed >= c.from) r.mark = { ...r.world.counters }
   if (r.elapsed < c.dur) return
 
-  const m = r.mark ?? { served: 0, dropped: 0, waitSum: 0 }
+  const m = r.mark ?? { served: 0, dropped: 0, waitSum: 0, lost: 0 }
   const served = r.world.counters.served - m.served
   const dropped = r.world.counters.dropped - m.dropped
   const failPct = dropped / Math.max(1, served + dropped)
   const ms = served ? ((r.world.counters.waitSum - m.waitSum) / served) * 1000 + NET_MS : null
-  const slow = r.opts.maxMs != null && (ms == null || ms > r.opts.maxMs)
-  const pass = failPct < (c.maxFailPct ?? r.opts.maxFailPct) && served > 0 && !slow
-  r.results.push({ pass, failPct, ms, served, dropped, spareSec: r.world.spareSec })
+  const maxMs = c.maxMs === null ? undefined : (c.maxMs ?? r.opts.maxMs)
+  const slow = maxMs != null && (ms == null || ms > maxMs)
+  // lost requests count over the whole case: a database usually dies before measuring starts
+  const lost = r.world.counters.lost * REQ_PER_DOT
+  const maxLost = c.maxLost ?? r.opts.maxLost
+  const pass = failPct < (c.maxFailPct ?? r.opts.maxFailPct) && served > 0 && !slow && (maxLost == null || lost <= maxLost)
+  r.results.push({ pass, failPct, ms, served, dropped, spareSec: r.world.spareSec, ...(r.world.recentServes ? { lost } : {}) })
 
   if (!pass && r.opts.mode === 'submit') {
     r.done = true
