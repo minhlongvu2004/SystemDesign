@@ -143,7 +143,7 @@ export const autoscaling: Lesson = {
           fail. A lower rule keeps <b>headroom</b>: spare room in the running servers to absorb a jump while more start.
         </>
       ),
-      topology: shop(2, 0.9),
+      topology: shop(2, 0.85),
       traffic: 2600,
     },
     {
