@@ -5,7 +5,7 @@ import { burst, fmt, steadyExamples } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
 const BUDGET = 600
-const PRIMARY = { normal: 1000, big: 2000 }
+const PRIMARY = { normal: 1000, big: 1800 }
 const REPLICA_CAP = 800
 const LARGE_CAP = 1600
 const WRITES = 0.1
@@ -13,7 +13,7 @@ const WRITES = 0.1
 const parts: PartDef[] = [
   { type: 'count', id: 'replicas', icon: '🛢', label: 'Read replica', spec: `$150/mo · ~${REPLICA_CAP} reads/s`, price: 150, max: 4 },
   { type: 'count', id: 'largeReplicas', icon: '🛢', label: 'Large read replica', spec: `$280/mo · ~${LARGE_CAP} reads/s`, price: 280, max: 4 },
-  { type: 'toggle', id: 'bigPrimary', icon: '🗄', label: 'Bigger primary database', spec: '+$400/mo · 2,000 req/s instead of 1,000', price: 400 },
+  { type: 'toggle', id: 'bigPrimary', icon: '🗄', label: 'Bigger primary database', spec: `+$400/mo · ${fmt(PRIMARY.big)} req/s instead of ${fmt(PRIMARY.normal)}`, price: 400 },
 ]
 
 /** Shoppers → web server → writes to the primary; reads to replicas behind a read balancer (or the primary if there are none). */

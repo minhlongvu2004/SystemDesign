@@ -206,34 +206,34 @@ export const cdn: Lesson = {
     intro: <>Average reply time is a weighted mix of fast hits and slow trips. Work it out before you pay for anything.</>,
     scenario: (
       <>
-        🌍 A copy from a nearby edge: about <b>50 ms</b> · a trip to your origin: about <b>375 ms</b> · target average <b>{MAX_MS} ms</b> · CDNs
+        🌍 A copy from a nearby edge: about <b>50 ms</b> · a trip to your origin: about <b>365 ms</b> · target average <b>{MAX_MS} ms</b> · CDNs
         answer <b>60%</b> ($40), <b>65%</b> ($50), <b>75%</b> ($65), <b>90%</b> ($100) or <b>99%</b> ($200) nearby · peak <b>3,300 req/s</b>.
       </>
     ),
     rows: [
       {
-        id: 'avg65', label: 'Average with 65% answered nearby', formula: '0.65 × 50 + 0.35 × 375', unit: 'ms', answer: 163.75, accept: v => v >= 160 && v <= 168,
-        hint: () => 'Weight each kind of reply by how often it happens: 65% at 50 ms, 35% at 375 ms.', note: 'Over the 150 ms target ✗',
+        id: 'avg65', label: 'Average with 65% answered nearby', formula: '0.65 × 50 + 0.35 × 365', unit: 'ms', answer: 160.25, accept: v => v >= 157 && v <= 164,
+        hint: () => 'Weight each kind of reply by how often it happens: 65% at 50 ms, 35% at 365 ms.', note: 'Over the 150 ms target ✗',
       },
       {
-        id: 'need', label: 'Lowest hit rate that meets the target', formula: '(375 − 150) ÷ (375 − 50) × 100', unit: '%', answer: 69.2, accept: v => v >= 69 && v <= 69.5,
-        hint: () => 'Every point of hit rate saves 325 ms × 1%. You need to save 375 − 150 = 225 ms, so 225 ÷ 325.', note: 'Between the 65% and 75% CDNs.',
+        id: 'need', label: 'Lowest hit rate that meets the target', formula: '(365 − 150) ÷ (365 − 50) × 100', unit: '%', answer: 68.3, accept: v => v >= 68 && v <= 68.5,
+        hint: () => 'Every point of hit rate saves 315 ms × 1%. You need to save 365 − 150 = 215 ms, so 215 ÷ 315.', note: 'Between the 65% and 75% CDNs.',
       },
       {
-        id: 'avg75', label: 'Average with 75% answered nearby', formula: '0.75 × 50 + 0.25 × 375', unit: 'ms', answer: 131.25, accept: v => v >= 130 && v <= 133,
-        hint: () => '75% at 50 ms plus 25% at 375 ms.', note: 'Under 150 ms ✓',
+        id: 'avg75', label: 'Average with 75% answered nearby', formula: '0.75 × 50 + 0.25 × 365', unit: 'ms', answer: 128.75, accept: v => v >= 127 && v <= 131,
+        hint: () => '75% at 50 ms plus 25% at 365 ms.', note: 'Under 150 ms ✓',
       },
       {
         id: 'origin', label: 'Origin load at peak with 75%', formula: '3,300 × 0.25', unit: 'req/s', answer: 825, accept: v => v >= 815 && v <= 835,
         hint: () => 'Only the 25% that miss reach the origin.', note: 'Far below its 2,000 limit ✓',
       },
       {
-        id: 'cost', label: 'Monthly cost', formula: 'the cheapest CDN above 69%', unit: '$', answer: 65, accept: v => v === 65,
-        hint: () => 'The first CDN above 69% is the 75% one, at $65.', note: 'The cheapest design that passes. The 90% and 99% CDNs pass too, but cost more ✓',
+        id: 'cost', label: 'Monthly cost', formula: 'the cheapest CDN above 68.3%', unit: '$', answer: 65, accept: v => v === 65,
+        hint: () => 'The first CDN above 68.3% is the 75% one, at $65.', note: 'The cheapest design that passes. The 90% and 99% CDNs pass too, but cost more ✓',
       },
     ],
     plan: { cdnBasic: 0, cdnPlus: 0, cdnMost: 1, cdnFull: 0, cdnMax: 0, bigOrigin: false },
-    planText: 'A CDN that answers 75% nearby, $65/mo: the cheapest one that clears 69%.',
+    planText: 'A CDN that answers 75% nearby, $65/mo: the cheapest one that clears 68.3%.',
   },
 
   quiz: [

@@ -35,6 +35,8 @@ describe('lesson 10: sharding', () => {
       expect(grade(L, d(1, 'id'), seed).accepted).toBe(false)
       expect(grade(L, d(2, 'country'), seed).accepted).toBe(false)
       expect(grade(L, d(2, 'surname'), seed).accepted).toBe(false)
+      // a country key stays a hot shard on 4 shards too (46% of 2,400 = 1,104 on a 1,000 shard)
+      expect(grade(L, d(3, 'country'), seed).accepted).toBe(false)
     }
   })
 })

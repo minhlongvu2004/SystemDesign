@@ -51,7 +51,7 @@ const hidden: TrafficCase[] = [
   { name: 'Quiet day', desc: '700 orders/s', need: 700, at: ramp(700), dur: 5, from: 1.5 },
   { name: 'Busy day', desc: '1,500 orders/s', need: 1500, at: ramp(1500), dur: 6, from: 1.5 },
   { name: 'Sale', desc: '2,100 orders/s wobbling up to 2,310', need: 2310, at: t => Math.min(1, t) * 2100 * burst(t), dur: 7, from: 1.5 },
-  { name: 'Year-end peak', desc: '2,400 orders/s for a long stretch', need: 2400, at: ramp(2400), dur: 11, from: 2 },
+  { name: 'Year-end peak', desc: '2,400 orders/s for a long stretch', need: 2400, at: ramp(2400), dur: 16, from: 2 },
 ]
 
 export const sharding: Lesson = {
@@ -119,11 +119,12 @@ export const sharding: Lesson = {
       text: (
         <>
           The router needs a rule: the <b>shard key</b>. Split orders by <b>country</b>, and the home country, where half your shoppers live,
-          lands on one shard. That shard is overloaded while the others idle. A lopsided shard is called a <b>hot shard</b>.
+          lands on one shard. At <b>2,400 orders/s</b> that’s about 1,250 a second for one database. That shard is overloaded while the others have
+          room to spare. A lopsided shard is called a <b>hot shard</b>.
         </>
       ),
       topology: shop(3, 'country'),
-      traffic: 2000,
+      traffic: 2400,
     },
     {
       title: 'Keys that pile up',

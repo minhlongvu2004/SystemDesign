@@ -55,7 +55,7 @@ export const caching: Lesson = {
   order: 4,
   kicker: 'LESSON 04 // SCALING BASICS',
   title: 'Caching',
-  lede: 'Keep popular answers close by, so the slow database only does the work nobody has asked for yet.',
+  lede: 'Keep popular answers close by, so the busy database only does the work nobody has asked for yet.',
   command: './learn caching',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
   difficulty: 2,
@@ -66,8 +66,8 @@ export const caching: Lesson = {
       <>
         <p>
           Your shop has grown a <b>database</b>: the place that stores every product, price and stock count. Each request now goes to the{' '}
-          <b>web server</b>, which asks the database for the data before it can reply. The web server is fast. The database is careful, and slow:
-          about <b>300 req/s</b>.
+          <b>web server</b>, which asks the database for the data before it can reply. The web server can take thousands of requests a second. The database is careful,
+          and handles far fewer: about <b>300 req/s</b>.
         </p>
         <p>
           <b>Drag the traffic up</b> and watch both of them.
@@ -93,17 +93,18 @@ export const caching: Lesson = {
       text: (
         <>
           The web server builds each page, but the product data sits in the <b>database</b>. So every request makes two stops: web server, then
-          database, then back. Look at the reply time: the database trip is the slow part.
+          database, then back. Look at how busy each one is: at just <b>200 req/s</b> the database is already about two-thirds busy, while the web
+          server barely notices.
         </>
       ),
       topology: shop(null),
-      traffic: 300,
+      traffic: 200,
     },
     {
       title: 'The bottleneck',
       text: (
         <>
-          At <b>700 req/s</b> the web server is relaxed, but the database is past its limit of 300. The slowest part in the chain decides how much
+          At <b>700 req/s</b> the web server is relaxed, but the database is past its limit of 300. The part with the lowest limit decides how much
           the whole shop can take. That part is called the <b>bottleneck</b>.
         </>
       ),
@@ -136,8 +137,8 @@ export const caching: Lesson = {
       title: 'Fewer trips, faster replies',
       text: (
         <>
-          With a <b>95%</b> hit rate, only one request in twenty reaches the database: about 60 req/s here. The database relaxes, and the reply time
-          drops too, because most answers skip the slow trip.
+          With a <b>95%</b> hit rate, only one request in twenty reaches the database: about 60 req/s here. The database relaxes to about 20% busy, and
+          replies get faster too: nothing waits in line at the database any more.
         </>
       ),
       topology: shop(0.95),
@@ -147,7 +148,7 @@ export const caching: Lesson = {
       title: 'Recap',
       text: (
         <>
-          The slowest part is the <b>bottleneck</b>. A <b>cache</b> answers repeat questions from memory (<b>hits</b>) and passes the rest on (
+          The part with the lowest limit is the <b>bottleneck</b>. A <b>cache</b> answers repeat questions from memory (<b>hits</b>) and passes the rest on (
           <b>misses</b>). Database traffic = total traffic × (1 − hit rate). One catch: a copy can go out of date when a price changes, so real caches
           throw old copies away after a while.
         </>
@@ -234,7 +235,7 @@ export const caching: Lesson = {
       },
       {
         id: 'cost', label: 'Monthly cost', formula: 'price of the large cache', unit: '$', answer: 120, accept: v => v === 120,
-        hint: () => 'The 95% cache costs $120 a month.', note: 'The cheapest design that passes. A bigger database passes too, but costs far more ✓',
+        hint: () => 'The 95% cache costs $120 a month.', note: 'The cheapest design that passes. A bigger database only passes alongside an 80% or better cache, for $310 or more ✓',
       },
     ],
     plan: { cacheS: 0, cacheM: 0, cacheH: 0, cacheL: 1, cacheX: 0, bigDb: false },
@@ -279,7 +280,7 @@ export const caching: Lesson = {
         { text: 'Databases can’t be upgraded', why: 'They can. You saw a bigger one in Build. It just costs a lot.' },
         { text: 'It can work, but a cache usually takes far more load off for far less money', correct: true, why: 'In Build, $120 of cache beat $250 of extra database. Engineers often use both as traffic grows.' },
         { text: 'Caches have no downsides', why: 'They do: a cached copy can be out of date (stale) after something changes, like a price.' },
-        { text: 'Bigger databases are slower', why: 'A bigger database is faster. It’s the price that hurts.' },
+        { text: 'Bigger databases are slower', why: 'A bigger database handles more requests. It’s the price that hurts.' },
       ],
     },
   ],
