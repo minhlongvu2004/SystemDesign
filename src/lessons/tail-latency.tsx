@@ -36,9 +36,11 @@ const topology = (d: Design) => shop(capsOf(d), d.eject === true)
 
 const slow = (at: number): CaseEvent => ({ at, kind: 'lag', node: 's0', s: SLOW_S })
 const peak = (t: number) => Math.min(1, t) * 4800 * burst(t)
+/** the top of the rush, held: a server short of room queues up for seconds instead of catching up between wobbles */
+const top = (t: number) => Math.min(1, t) * 5280
 const hidden: TrafficCase[] = [
   { name: 'Lunch rush', desc: '4,800 req/s, wobbling up to 5,280', need: 5280, at: peak, dur: 7, from: 2 },
-  { name: 'One slow server', desc: 'Server A’s disk starts failing: every answer it gives takes 0.4 s longer (measured after the health check notices)', need: 5280, at: peak, dur: 9, from: 3.6, events: [slow(1.5)] },
+  { name: 'One slow server', desc: 'At the top of the rush (5,280 req/s), Server A’s disk starts failing: every answer it gives takes 0.4 s longer (measured after the health check notices)', need: 5280, at: top, dur: 9, from: 3.6, events: [slow(1.5)] },
 ]
 
 const examples: TrafficCase[] = [
@@ -72,7 +74,7 @@ export const tailLatency: Lesson = {
     ),
     brokenText: (
       <>
-        💥 <b>One server’s disk is failing, and a quarter of all replies now take half a second.</b> The average rose to about 180 ms, which still looks acceptable, but one shopper in
+        💥 <b>One server’s disk is failing, and a quarter of all replies now take half a second.</b> The average rose to about 150 ms, which still looks acceptable, but one shopper in
         four waits, and a page that loads 20 things almost always hits the slow server.
         <br />
         <br />
@@ -91,7 +93,7 @@ export const tailLatency: Lesson = {
       text: (
         <>
           Server A gets slow: each of its answers takes 0.4 s longer. With six servers, only a sixth of requests go there, so the <b>average</b>{' '}
-          rises from about 75 to 140 ms, still under a 200 ms target. But those shoppers wait half a second.
+          rises from about 55 to 115 ms, still under a 200 ms target. But those shoppers wait half a second.
         </>
       ),
       topology: shop(bigs(6)),
@@ -156,8 +158,8 @@ export const tailLatency: Lesson = {
   build: {
     task: (
       <>
-        <b>The job.</b> Peak <b>4,800 req/s</b>, wobbling up to <b>5,280</b>. Keep the p95 under <b>{MAX_P95} ms</b> (all but the slowest 5% of replies), even after
-        one server turns slow, and failed requests under <b>2%</b>, within <b>${BUDGET}/month</b>.
+        <b>The job.</b> Peak <b>4,800 req/s</b>, wobbling up to <b>5,280</b>. Keep the p95 under <b>{MAX_P95} ms</b> (all but the slowest 5% of replies), even when
+        one server turns slow at the top of the rush, and failed requests under <b>2%</b>, within <b>${BUDGET}/month</b>.
       </>
     ),
     budget: BUDGET,
@@ -252,7 +254,7 @@ export const tailLatency: Lesson = {
       options: [
         { text: 'No: one server in four is a small part', why: 'It’s 25% of requests, far more than the 5% the p95 ignores.' },
         { text: 'Yes: 25% of replies are slow, so the p95 lands in the slow part', correct: true, why: 'Any slow share bigger than 5% shows up in the p95.' },
-        { text: 'Only the average notices', why: 'The average rises too, but the p95 jumps much more (about 110 → 490 ms).' },
+        { text: 'Only the average notices', why: 'The average rises too, but the p95 jumps much more (about 70 → 450 ms).' },
         { text: 'Only if the server crashes', why: 'Slow is enough: its replies are in the sorted list.' },
       ],
     },

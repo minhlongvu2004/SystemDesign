@@ -58,7 +58,7 @@ export const zones: Lesson = {
     text: (
       <>
         <p>
-          Your shop runs on one big server in a data centre near your shoppers: replies take about <b>80 ms</b>. Cloud providers split each city into{' '}
+          Your shop runs on one big server in a data centre near your shoppers: replies take about <b>70 ms</b>. Cloud providers split each city into{' '}
           <b>zones</b>: separate buildings with their own power and network.
         </p>
         <p>
@@ -110,7 +110,7 @@ export const zones: Lesson = {
       text: (
         <>
           A <b>region</b> is a different city, often a different continent. A standby overseas costs a little less here and survives even a disaster that
-          takes out a whole city. But every request now crosses an ocean: replies jump to about <b>300 ms</b>.
+          takes out a whole city. But every request now crosses an ocean: replies jump to about <b>270 ms</b>.
         </>
       ),
       topology: shop('farRegion'),
@@ -209,26 +209,26 @@ export const zones: Lesson = {
     intro: <>Add up a reply’s journey for each standby, then check it against the promise.</>,
     scenario: (
       <>
-        🏢 Every reply has <b>40 ms</b> of basic network time plus about <b>15 ms</b> of work · Zone A adds <b>20 ms</b> · Zone B adds{' '}
+        🏢 Every reply has <b>40 ms</b> of basic network time plus about <b>12 ms</b> of work · Zone A adds <b>20 ms</b> · Zone B adds{' '}
         <b>25 ms</b> (<b>$140</b> for 2,000 req/s, <b>$210</b> for 3,500, <b>$250</b> for 4,000) · Zone C adds <b>35 ms</b> ($225, 3,500 req/s) · the next region adds <b>120 ms</b> ($170) · overseas adds <b>220 ms</b>{' '}
         ($150) · promise: under <b>{MAX_MS} ms</b> · peak outage <b>2,400 req/s</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
       {
-        id: 'normal', label: 'Reply time on a normal day', formula: '40 + 15 + 20', unit: 'ms', answer: 75, accept: v => v >= 70 && v <= 80,
+        id: 'normal', label: 'Reply time on a normal day', formula: '40 + 12 + 20', unit: 'ms', answer: 72, accept: v => v >= 67 && v <= 77,
         hint: () => 'Basic network time, the work, and Zone A’s distance.',
       },
       {
-        id: 'zoneB', label: 'After failing over to Zone B', formula: '40 + 15 + 25', unit: 'ms', answer: 80, accept: v => v >= 75 && v <= 85,
+        id: 'zoneB', label: 'After failing over to Zone B', formula: '40 + 12 + 25', unit: 'ms', answer: 77, accept: v => v >= 72 && v <= 82,
         hint: () => 'Same sum with Zone B’s 25 ms.', note: 'Under 150 ✓',
       },
       {
-        id: 'far', label: 'After failing over overseas', formula: '40 + 15 + 220', unit: 'ms', answer: 275, accept: v => v >= 270 && v <= 280,
+        id: 'far', label: 'After failing over overseas', formula: '40 + 12 + 220', unit: 'ms', answer: 272, accept: v => v >= 267 && v <= 277,
         hint: () => 'Same sum with the overseas 220 ms.', note: 'Over 150 ✗',
       },
       {
-        id: 'near', label: 'After failing over to the next region', formula: '40 + 15 + 120', unit: 'ms', answer: 175, accept: v => v >= 170 && v <= 180,
+        id: 'near', label: 'After failing over to the next region', formula: '40 + 12 + 120', unit: 'ms', answer: 172, accept: v => v >= 167 && v <= 177,
         hint: () => 'Same sum with the next region’s 120 ms.', note: 'Over 150 ✗: only the same city works',
       },
       {

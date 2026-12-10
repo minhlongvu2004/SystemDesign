@@ -5,7 +5,7 @@ import { burst, fmt } from './shop'
 import type { Design, Lesson, PartDef } from './types'
 
 const BUDGET = 400
-const MAX_MS = 180
+const MAX_MS = 155
 const NEAR = { price: 150, netMs: 4, lagS: 0.5 }
 const FAR = { price: 200, netMs: 70, lagS: 1.5 }
 /** in a region outage, losing up to this many orders (about 2.5 seconds) is accepted */
@@ -74,7 +74,7 @@ export const replication: Lesson = {
   command: './learn replication',
   times: ['~1 min', '~4 min', '~3 min', '~2 min', '~3 min', '~3 min'],
   difficulty: 3,
-  brief: { job: 'Peak 2,000 orders/s, under 180 ms. Lose no orders in a crash, at most 5,000 in a region outage, within $400/month.' },
+  brief: { job: `Peak 2,000 orders/s, under ${MAX_MS} ms. Lose no orders in a crash, at most 5,000 in a region outage, within $400/month.` },
 
   problem: {
     text: (
@@ -135,7 +135,7 @@ export const replication: Lesson = {
       text: (
         <>
           A <b>sync</b> copy must have the order <b>before</b> the shopper hears “confirmed”. No confirmed order is lost when the main database dies, as long as
-          the sync copy takes over. The price: every order waits for the trip, and if the copy stalls, orders stall too. In another zone of the same region, that adds about 20 ms here, mostly the copy’s own work (in real clouds, often just a few ms).
+          the sync copy takes over. The price: every order waits for the trip, and if the copy stalls, orders stall too. In another zone of the same region, that adds about 15 ms here, mostly the copy’s own work (in real clouds, often just a few ms).
         </>
       ),
       topology: shop({ near: 'sync' }),
@@ -161,7 +161,7 @@ export const replication: Lesson = {
       text: (
         <>
           A region across the country is about <b>{FAR.netMs} ms</b> away. A sync copy there loses nothing, even in a region outage, but every single order now
-          waits about 90 ms longer: the trip, plus the copy’s own work. An async copy there keeps orders fast, and loses only its last second or two in a disaster.
+          waits about 80 ms longer: the trip, plus the copy’s own work. An async copy there keeps orders fast, and loses only its last second or two in a disaster.
         </>
       ),
       topology: shop({ far: 'sync' }),
@@ -240,8 +240,8 @@ export const replication: Lesson = {
     intro: <>Count what each kind of copy can lose, and what it costs in time.</>,
     scenario: (
       <>
-        🛢 Peak <b>2,000 orders/s</b> · orders take about <b>80 ms</b> with no copies · a sync copy adds the trip and its own work: about <b>20 ms</b> in another zone,{' '}
-        <b>90 ms</b> in another region · async lag: zone <b>{NEAR.lagS} s</b>, region <b>{FAR.lagS} s</b> · limit <b>{MAX_MS} ms</b> · budget <b>${BUDGET}/mo</b>.
+        🛢 Peak <b>2,000 orders/s</b> · orders take about <b>65 ms</b> with no copies · a sync copy adds the trip and its own work: about <b>15 ms</b> in another zone,{' '}
+        <b>80 ms</b> in another region · async lag: zone <b>{NEAR.lagS} s</b>, region <b>{FAR.lagS} s</b> · limit <b>{MAX_MS} ms</b> · budget <b>${BUDGET}/mo</b>.
       </>
     ),
     rows: [
@@ -254,12 +254,12 @@ export const replication: Lesson = {
         hint: () => 'The region copy is a second and a half behind.', note: 'Under 5,000 ✓',
       },
       {
-        id: 'syncMs', label: 'Order time with a sync region copy', formula: '80 + 90', unit: 'ms', answer: 170, accept: v => v === 170,
-        hint: () => 'Every order also waits for the trip to the other region and the copy’s own work.', note: 'Under 180 ✓: and it loses nothing, even in a region outage',
+        id: 'syncMs', label: 'Order time with a sync region copy', formula: '65 + 80', unit: 'ms', answer: 145, accept: v => v === 145,
+        hint: () => 'Every order also waits for the trip to the other region and the copy’s own work.', note: `Under ${MAX_MS} ✓: and it loses nothing, even in a region outage`,
       },
       {
         id: 'cost', label: 'Monthly cost, sync region copy alone', formula: '$200', unit: '$', answer: 200, accept: v => v === 200,
-        hint: () => 'One copy, in another region.', note: 'Both pass: this one pays in time (every order ~90 ms slower), the zone + region mix ($350) pays in money ✓',
+        hint: () => 'One copy, in another region.', note: 'Both pass: this one pays in time (every order ~80 ms slower), the zone + region mix ($350) pays in money ✓',
       },
     ],
     plan: { near: false, far: true, farMode: 'sync' },
@@ -292,7 +292,7 @@ export const replication: Lesson = {
       q: <>You make the zone copy <b>sync</b>. What does that cost?</>,
       options: [
         { text: 'Nothing: sync is free', why: 'Every order now waits for the copy to confirm.' },
-        { text: 'A little time on every order (about 20 ms here) while it waits for the copy', correct: true, why: 'In the same region that’s small. Nothing is lost in a crash any more.' },
+        { text: 'A little time on every order (about 15 ms here) while it waits for the copy', correct: true, why: 'In the same region that’s small. Nothing is lost in a crash any more.' },
         { text: 'It loses more orders', why: 'It loses none: the copy has every order before it’s confirmed.' },
         { text: 'The copy can’t take over any more', why: 'It can, and it’s fully up to date.' },
       ],
@@ -309,20 +309,20 @@ export const replication: Lesson = {
     },
     {
       tag: '+ far and sync',
-      q: <>A <b>sync</b> copy in another region adds about <b>90 ms</b> (the trip plus its own work). Orders took 80 ms. What happens?</>,
+      q: <>A <b>sync</b> copy in another region adds about <b>80 ms</b> (the trip plus its own work). Orders took 65 ms. What happens?</>,
       options: [
-        { text: 'Orders take about 170 ms, and nothing is lost even in a region outage', correct: true, why: 'Every order waits for the far copy, which always has everything.' },
-        { text: 'Orders still take 80 ms', why: 'Sync means waiting for the copy, every time.' },
-        { text: 'Orders take 80 ms, but 90 ms of orders are lost', why: 'That mixes up time and lost orders. A sync copy loses nothing.' },
+        { text: 'Orders take about 145 ms, and nothing is lost even in a region outage', correct: true, why: 'Every order waits for the far copy, which always has everything.' },
+        { text: 'Orders still take 65 ms', why: 'Sync means waiting for the copy, every time.' },
+        { text: 'Orders take 65 ms, but 80 ms of orders are lost', why: 'That mixes up time and lost orders. A sync copy loses nothing.' },
         { text: 'The far copy slows down only reads', why: 'It slows down writes: each one waits for the far copy.' },
       ],
     },
     {
       tag: '+ a tight limit',
-      q: <>Your limit drops to <b>120 ms</b> per order. Which setup loses nothing in a crash, and stays up in a region outage (a second or two of loss is fine)?</>,
+      q: <>Your limit drops to <b>100 ms</b> per order. Which setup loses nothing in a crash, and stays up in a region outage (a second or two of loss is fine)?</>,
       options: [
-        { text: 'A sync region copy', why: 'About 170 ms: over the new limit.' },
-        { text: 'A sync zone copy plus an async region copy', correct: true, why: 'Orders take about 100 ms; a crash loses nothing; a region outage loses a second or two.' },
+        { text: 'A sync region copy', why: 'About 145 ms: over the new limit.' },
+        { text: 'A sync zone copy plus an async region copy', correct: true, why: 'Orders take about 80 ms; a crash loses nothing; a region outage loses a second or two.' },
         { text: 'An async zone copy', why: 'A crash loses its last half second, and a region outage takes it too.' },
         { text: 'Two async region copies', why: 'Fast, but a crash still loses the orders they hadn’t received yet.' },
       ],
