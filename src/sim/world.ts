@@ -144,6 +144,21 @@ function spawnBot(w: World): void {
   sendRequest(w, bot.id, target, BOT_COLOR, (w.rng.next() - 0.5) * 18, 0, 'bot')
 }
 
+/**
+ * Let this step's arrivals in by when they really arrived, earliest first. Shopper dots are created before bot dots each step,
+ * so without this a shopper always took a freed queue slot ahead of a bot. Ties are broken at random, only when bots are mixed in
+ * (so worlds without bots step exactly as before).
+ */
+function fairOrder(w: World, arrived: World['dots']): void {
+  if (arrived.length < 2 || !arrived.some(d => d.client === 'bot')) return
+  for (let i = arrived.length - 1; i > 0; i--) {
+    const j = Math.floor(w.rng.next() * (i + 1))
+    ;[arrived[i], arrived[j]] = [arrived[j], arrived[i]]
+  }
+  const late = (d: World['dots'][number]) => (d.t - 1) * d.dur // how long ago it arrived, within this step
+  arrived.sort((a, b) => late(b) - late(a))
+}
+
 /** Advance the world by exactly one STEP. */
 export function stepWorld(w: World): void {
   w.now += STEP
@@ -181,6 +196,7 @@ export function stepWorld(w: World): void {
     if (d.t >= 1) arrived.push(d)
   }
   w.dots = w.dots.filter(d => d.t < 1)
+  fairOrder(w, arrived)
   for (const d of arrived) if (d.target) BLOCKS[w.specs[d.target].kind].receive(w, d.target, d)
   for (const f of w.falling) {
     f.vy += 420 * STEP

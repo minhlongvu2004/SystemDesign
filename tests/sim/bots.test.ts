@@ -22,6 +22,19 @@ const run = (t: Topology, shoppers: number, secs = 8): World => {
 }
 
 describe('bots and rate limiting', () => {
+  it('on a full server, shoppers and bots lose about the same share of requests (nobody jumps the queue)', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const w = createShownWorld(shop({ botRate: 1700, cap: 2000 }), seed)
+      setTraffic(w, 1300) // 3,000 req/s into 2,000: about a third of everything is turned away (rates chosen not to march in step with the server)
+      for (let i = 0; i < 2 * 60; i++) stepWorld(w)
+      const s0 = { ...w.counters }, b0 = { ...w.botCounters }
+      for (let i = 0; i < 10 * 60; i++) stepWorld(w)
+      const shopperDrop = (w.counters.dropped - s0.dropped) / (w.counters.served - s0.served + w.counters.dropped - s0.dropped)
+      const botDrop = (w.botCounters.dropped - b0.dropped) / (w.botCounters.served - b0.served + w.botCounters.dropped - b0.dropped)
+      expect(shopperDrop).toBeGreaterThan(0.2)
+      expect(Math.abs(shopperDrop - botDrop)).toBeLessThan(0.1)
+    }
+  })
   it('bots send their own requests, which never count as shoppers served or failed', () => {
     const w = run(shop({ botRate: 500 }), 0)
     expect(w.counters.served + w.counters.dropped).toBe(0)
