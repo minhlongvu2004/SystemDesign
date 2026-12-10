@@ -35,7 +35,7 @@ export function setBots(w: World, reqPerSec: number, clients = 1): void {
   w.botClients = Math.max(1, clients)
   if (reqPerSec === w.botTraffic) return
   w.botTraffic = reqPerSec
-  w.nextBotSpawn = reqPerSec > 0 ? w.now + w.rng.expo(reqPerSec / REQ_PER_DOT) : Infinity
+  w.nextBotSpawn = reqPerSec > 0 ? w.now + dotGap(w, reqPerSec) : Infinity
 }
 
 /** A world as a lesson shows it: bots (if any) start at the rate the topology gives them. */
@@ -46,12 +46,13 @@ export function createShownWorld(t: Topology, seed: number, scheduled: CaseEvent
   return w
 }
 
-const rate = (w: World) => w.traffic / REQ_PER_DOT
+/** Gap to the next dot: the time REQ_PER_DOT requests take to arrive at this rate, so dots are as bursty as real requests, not 50x more. */
+const dotGap = (w: World, reqPerSec: number) => w.rng.gamma(REQ_PER_DOT, reqPerSec)
 
 export function setTraffic(w: World, reqPerSec: number): void {
   if (reqPerSec === w.traffic) return
   w.traffic = reqPerSec
-  w.nextSpawn = rate(w) > 0 ? w.now + w.rng.expo(rate(w)) : Infinity
+  w.nextSpawn = w.traffic > 0 ? w.now + dotGap(w, w.traffic) : Infinity
 }
 
 export function killNode(w: World, id: NodeId): void {
@@ -139,12 +140,12 @@ export function stepWorld(w: World): void {
   let guard = 0
   while (w.nextSpawn <= w.now && guard++ < 500) {
     spawn(w)
-    w.nextSpawn = rate(w) > 0 ? w.nextSpawn + w.rng.expo(rate(w)) : Infinity
+    w.nextSpawn = w.traffic > 0 ? w.nextSpawn + dotGap(w, w.traffic) : Infinity
   }
   guard = 0
   while (w.nextBotSpawn <= w.now && guard++ < 500) {
     spawnBot(w)
-    w.nextBotSpawn = w.botTraffic > 0 ? w.nextBotSpawn + w.rng.expo(w.botTraffic / REQ_PER_DOT) : Infinity
+    w.nextBotSpawn = w.botTraffic > 0 ? w.nextBotSpawn + dotGap(w, w.botTraffic) : Infinity
   }
   while (w.scheduled.length && w.scheduled[0].at <= w.now) fire(w, w.scheduled.shift()!)
   if (w.retries.length) {
