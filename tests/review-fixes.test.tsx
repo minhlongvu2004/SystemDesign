@@ -46,7 +46,7 @@ describe('final review fixes', () => {
     expect(initialLessonState(loadBalancing, { design: { small: NaN } as never }).design).toEqual(start)
   })
 
-  it('counts network + one fixed work time in a quiet server's reply time, whatever its size', () => {
+  it('counts network + one fixed work time in the reply time of a quiet server of any size', () => {
     // engine fidelity fix (2026-12-10): reply time = queue wait + WORK_S, no longer the dot's 50/capacity occupancy
     const w = createWorld(direct(server('a', 1000)), 1)
     setTraffic(w, 100)
