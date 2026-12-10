@@ -58,3 +58,11 @@ describe('engine fidelity: busy % shows the real load', () => {
     })
   }
 })
+
+describe('engine fidelity: a part can have its own, slower work time', () => {
+  it('a server with workS 0.15 adds 150 ms instead of the usual work time', () => {
+    const t = direct({ ...server('a', 1000), workS: 0.15 })
+    const ms = avg(SEEDS.map(s => run(t, 300, s).ms!))
+    expect(Math.abs(ms - (NET_MS + 150))).toBeLessThan(8)
+  })
+})

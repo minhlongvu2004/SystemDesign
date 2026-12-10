@@ -25,6 +25,8 @@ export interface NodeSpec {
   sticky?: boolean
   /** Balancers: stop sending to a server whose answers are being held back (see the 'lag' event) once a health check notices, like a dead one. */
   ejectSlow?: boolean
+  /** Servers: seconds one request is worked on here, when this part does slower work than the usual WORK_S (e.g. charging a card). */
+  workS?: number
   /** Balancers: switch servers in `to` on as needed. The first `min` are always on; each new one takes `bootS` seconds to start.
    *  Every half second it aims for (total busyness, averaged over ~2 s, ÷ target) servers. */
   autoscale?: { min: number; target: number; bootS: number }

@@ -88,7 +88,7 @@ export const server: BlockBehavior = {
         const b = s.busy
         busyFor += worked(b.start, b.end)
         // reply time: time spent waiting in line + a fixed work time (the dot's occupancy is throughput, not latency)
-        const total = b.acc + (b.start - b.enq) + WORK_S
+        const total = b.acc + (b.start - b.enq) + (spec.workS ?? WORK_S)
         const wt = spec.writeTo
         const next = b.write && wt && w.specs[wt] ? wt : nextHop(w, id)
         if (next && w.specs[next]) {

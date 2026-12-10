@@ -7,6 +7,8 @@ import type { Design, Lesson, PartDef } from './types'
 
 const BUDGET = 400
 const WORKER_CAP = 600
+/** Each order takes this long to work through (card, stock, email): the slow part the shopper stops waiting for once there's a queue. */
+const WORK_S = 0.15
 const MAX_WAIT = 5
 const NAMES = 'ABCD'
 const QUEUES = {
@@ -42,7 +44,7 @@ function shop(workers: number, queueOrders: number | null): Topology {
       { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'] },
       { id: 'web', kind: 'server', col: 1, label: 'Web server', capacity: 5000, color: '#3b82f6', to: workers ? [middle.id] : [] },
       ...(workers ? [middle] : []),
-      ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 3, label: `Worker ${NAMES[i]}`, capacity: WORKER_CAP, color: SERVER_COLORS[i + 1] })),
+      ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 3, label: `Worker ${NAMES[i]}`, capacity: WORKER_CAP, color: SERVER_COLORS[i + 1], workS: WORK_S })),
     ],
   }
 }
