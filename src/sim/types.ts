@@ -92,8 +92,14 @@ export interface Area {
   rect?: { x: number; y: number; w: number; h: number }
   /** shown after the label, e.g. 'empty' */
   note?: string
-  /** the area goes dark (a power cut) while this part is dead */
-  darkWhen?: NodeId
+  /** the area goes dark (a power cut) while this part is dead, or while every one of these parts is dead */
+  darkWhen?: NodeId | NodeId[]
+  /** what a dark area says (default: power cut) */
+  darkLabel?: string
+  /** draw an ocean beside it: above it, or to its left */
+  ocean?: 'above' | 'left'
+  /** hug the parts closely, label written up the left side (for a tall column of parts) */
+  tight?: boolean
 }
 
 export interface Topology {

@@ -1,4 +1,4 @@
-import type { CaseEvent, NodeSpec, Topology } from '../sim/types'
+import type { Area, CaseEvent, NodeSpec, Topology } from '../sim/types'
 import type { TrafficCase } from '../sim/runner'
 import { designCost } from './designs'
 import { burst, fmt } from './shop'
@@ -29,8 +29,8 @@ interface Shape { near?: Mode; far?: Mode }
  */
 function shop(o: Shape = {}): Topology {
   const copies: { id: string; mode: Mode; spec: NodeSpec }[] = []
-  if (o.near) copies.push({ id: 'near', mode: o.near, spec: { id: 'near', kind: 'database', col: 3, label: `Zone copy · ${o.near}`, capacity: 4000, color: '#8b5cf6', netMs: NEAR.netMs, lagS: o.near === 'async' ? NEAR.lagS : 0, y: 130 } })
-  if (o.far) copies.push({ id: 'far', mode: o.far, spec: { id: 'far', kind: 'database', col: 3, label: `Region copy · ${o.far}`, capacity: 4000, color: '#8b5cf6', netMs: FAR.netMs, lagS: o.far === 'async' ? FAR.lagS : 0, y: 300 } })
+  if (o.near) copies.push({ id: 'near', mode: o.near, spec: { id: 'near', kind: 'database', col: 3, label: `Copy · ${o.near}`, capacity: 4000, color: '#8b5cf6', netMs: NEAR.netMs, lagS: o.near === 'async' ? NEAR.lagS : 0, y: 130 } })
+  if (o.far) copies.push({ id: 'far', mode: o.far, spec: { id: 'far', kind: 'database', col: 3, label: `Copy · ${o.far}`, capacity: 4000, color: '#8b5cf6', netMs: FAR.netMs, lagS: o.far === 'async' ? FAR.lagS : 0, y: 300 } })
   // the most up-to-date copy takes over first: sync copies before async ones, then the closer one
   const order = [...copies].sort((a, b) => (a.mode === b.mode ? 0 : a.mode === 'sync' ? -1 : 1)).map(c => c.id)
   // sync copies form a chain behind the main database: each write is confirmed only once the last of them has it
@@ -42,7 +42,17 @@ function shop(o: Shape = {}): Topology {
     { id: 'db', kind: 'database', col: 2, label: 'Main database', capacity: 4000, color: '#8b5cf6', copies: order, ...(sync.length ? { to: [sync[0].id] } : {}) },
     ...copies.map(c => c.spec),
   ]
-  return { colX: [70, 230, 430, 640], nodes }
+  return { colX: [70, 230, 430, 640], nodes, areas: areas(o) }
+}
+
+/** Zone A holds the web server and the main database; a zone copy sits in Zone B next door, a region copy far away. A region outage darkens both zones. */
+function areas(o: Shape): Area[] {
+  const outage = { darkWhen: ['db', 'near'], darkLabel: 'region outage' }
+  return [
+    { id: 'zA', label: 'Zone A', tone: 'zoneA', around: ['web', 'db'], ...outage },
+    o.near ? { id: 'zB', label: 'Zone B', tone: 'zoneB', around: ['near'], ...outage } : { id: 'zB', label: 'Zone B', tone: 'zoneB', note: 'empty', rect: { x: 566, y: 80, w: 174, h: 96 } },
+    o.far ? { id: 'r2', label: 'Region 2', tone: 'region', around: ['far'] } : { id: 'r2', label: 'Region 2', tone: 'region', note: 'empty', rect: { x: 566, y: 250, w: 174, h: 96 } },
+  ]
 }
 const shapeOf = (d: Design): Shape => ({ near: d.near ? (d.nearMode as Mode) : undefined, far: d.far ? (d.farMode as Mode) : undefined })
 const topology = (d: Design) => shop(shapeOf(d))

@@ -49,7 +49,7 @@ function areas(standby?: StandbyId): Area[] {
     return [
       { id: 'city', label: 'Your city', tone: 'city', around: ['zA'] },
       zoneA,
-      { id: 'away', label: far ? 'Overseas region' : 'Next region · neighbouring state', tone: far ? 'overseas' : 'region', around: ['standby'] },
+      { id: 'away', label: far ? 'Overseas region' : 'Next region · neighbouring state', tone: far ? 'overseas' : 'region', around: ['standby'], ...(far ? { ocean: 'above' as const } : {}) },
     ]
   }
   const inC = standby === 'zoneC'

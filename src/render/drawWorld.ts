@@ -117,7 +117,8 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
       ctx.setLineDash([3, 5])
       line(ctx, alive ? '#d97706' : LINK, 1.6, () => { ctx.moveTo(x0, a.y + 8); ctx.lineTo(x1, b.y + 8) })
       ctx.setLineDash([])
-      text(ctx, `⟳ ${lag} s behind the main one`, x1 + 70, b.y + (b.y < a.y ? -34 : 36), '600 11px Inter', alive ? '#b45309' : FAINT_TEXT)
+      // top right of the copy's card, clear of its zone's label
+      text(ctx, `⟳ ${lag} s behind`, x1 + 150, b.y - 38, '600 10.5px Inter', alive ? '#b45309' : FAINT_TEXT, 'right')
     }
   }
   for (const n of nodes) {

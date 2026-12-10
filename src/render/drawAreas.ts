@@ -25,7 +25,7 @@ function cardBox(ctx: CanvasRenderingContext2D, w: World, id: string): Box | nul
   return { x0: p.x - half, y0: p.y - up, x1: p.x + half, y1: p.y + down }
 }
 
-const PAD = 12, LABEL_ROOM = 24
+const PAD = 12, LABEL_ROOM = 24, TIGHT_X = 24, TIGHT_Y = 5
 
 function areaBoxes(ctx: CanvasRenderingContext2D, w: World, areas: Area[]): Map<string, Box> {
   const byId = new Map(areas.map(a => [a.id, a]))
@@ -42,11 +42,12 @@ function areaBoxes(ctx: CanvasRenderingContext2D, w: World, areas: Area[]): Map<
       return inner && depth < 4 ? resolve(inner, depth + 1) : cardBox(ctx, w, id)
     }).filter((b): b is Box => b != null)
     if (!parts.length) return null
+    const [left, top, right, bottom] = a.tight ? [TIGHT_X, TIGHT_Y, 8, TIGHT_Y - 2] : [PAD, LABEL_ROOM, PAD, PAD]
     const b = {
-      x0: Math.min(...parts.map(p => p.x0)) - PAD,
-      y0: Math.min(...parts.map(p => p.y0)) - LABEL_ROOM,
-      x1: Math.max(...parts.map(p => p.x1)) + PAD,
-      y1: Math.max(...parts.map(p => p.y1)) + PAD,
+      x0: Math.min(...parts.map(p => p.x0)) - left,
+      y0: Math.min(...parts.map(p => p.y0)) - top,
+      x1: Math.max(...parts.map(p => p.x1)) + right,
+      y1: Math.max(...parts.map(p => p.y1)) + bottom,
     }
     out.set(a.id, b)
     return b
@@ -63,26 +64,35 @@ export function drawAreas(ctx: CanvasRenderingContext2D, w: World): void {
   for (const a of areas) {
     const b = boxes.get(a.id)
     if (!b) continue
-    const dark = a.darkWhen != null && (w.nodes[a.darkWhen] as ServerState | undefined)?.alive === false
+    const dark = a.darkWhen != null && [a.darkWhen].flat().every(id => (w.nodes[id] as ServerState | undefined)?.alive === false)
     const c = dark ? AREA.dark : AREA[a.tone]
     const outline = a.tone === 'city'
     if (outline) ctx.setLineDash([6, 5])
     else if (a.note) ctx.setLineDash([4, 4])
     roundRect(ctx, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, outline ? 18 : 14, c.fill, c.stroke, outline ? 1.4 : 1.2)
     ctx.setLineDash([])
-    const label = a.label.toUpperCase() + (a.note ? ` · ${a.note}` : '') + (dark ? ' · ⚡ power cut' : '')
-    text(ctx, label, b.x0 + 12, b.y0 + 12, '700 10.5px Inter', c.text, 'left')
-    if (a.tone === 'overseas') ocean(ctx, b)
+    const label = a.label.toUpperCase() + (a.note ? ` · ${a.note}` : '') + (dark ? ` · ⚡ ${a.darkLabel ?? 'power cut'}` : '')
+    if (a.tight) {
+      // written up the left side, so a tall column of parts can sit close together
+      ctx.save()
+      ctx.translate(b.x0 + 11, (b.y0 + b.y1) / 2)
+      ctx.rotate(-Math.PI / 2)
+      text(ctx, label, 0, 0, '700 10px Inter', c.text)
+      ctx.restore()
+    } else text(ctx, label, b.x0 + 12, b.y0 + 12, '700 10.5px Inter', c.text, 'left')
+    if (a.ocean) ocean(ctx, b, a.ocean)
   }
 }
 
-/** Two wavy lines just above an overseas region: the ocean every request crosses. */
-function ocean(ctx: CanvasRenderingContext2D, b: Box): void {
-  for (const dy of [-26, -16]) {
+/** Two wavy lines beside an overseas region: the ocean every request crosses. */
+function ocean(ctx: CanvasRenderingContext2D, b: Box, side: 'above' | 'left'): void {
+  for (const d of [-26, -16]) {
     line(ctx, AREA.ocean, 1.6, () => {
-      for (let x = b.x0; x <= b.x1; x += 4) {
-        const y = b.y0 + dy + Math.sin((x - b.x0) / 9) * 2.5
-        if (x === b.x0) ctx.moveTo(x, y)
+      const [from, to] = side === 'above' ? [b.x0, b.x1] : [b.y0, b.y1]
+      for (let v = from; v <= to; v += 4) {
+        const wave = Math.sin((v - from) / 9) * 2.5
+        const [x, y] = side === 'above' ? [v, b.y0 + d + wave] : [b.x0 + d + wave, v]
+        if (v === from) ctx.moveTo(x, y)
         else ctx.lineTo(x, y)
       }
     })

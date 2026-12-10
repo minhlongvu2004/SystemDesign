@@ -1,4 +1,4 @@
-import type { NodeSpec, Topology } from '../sim/types'
+import type { Area, NodeSpec, Topology } from '../sim/types'
 import type { TrafficCase } from '../sim/runner'
 import { designCost } from './designs'
 import { burst, fmt, steadyExamples } from './shop'
@@ -25,14 +25,21 @@ const parts: PartDef[] = [
   { type: 'toggle', id: 'bigOrigin', icon: '🗄', label: 'Bigger origin server', spec: '+$200/mo · 4,000 req/s instead of 2,000', price: 200 },
 ]
 
+/** Your shoppers' continent (with the CDN edge, once there is one), and the origin server across the ocean. */
+const areas = (near: string[]): Area[] => [
+  { id: 'home', label: 'Where your shoppers are', tone: 'zoneA', around: near },
+  { id: 'away', label: 'Origin · overseas', tone: 'overseas', around: ['origin'], ocean: 'left' },
+]
+
 const cdnOf = (d: Design): CdnId | undefined => CDN_IDS.find(id => Number(d[id]) > 0)
 
 /** Shoppers → (CDN edge, close by) → your origin server, far away. */
 function shop(hitRate: number | null, cap = ORIGIN.normal): Topology {
   const origin: NodeSpec = { id: 'origin', kind: 'server', col: 2, label: 'Origin server', capacity: cap, color: '#3b82f6', netMs: FAR_MS }
-  if (hitRate == null) return { colX: [90, 330, 610], nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['origin'] }, origin] }
+  if (hitRate == null) return { colX: [90, 330, 610], nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['origin'] }, origin], areas: areas(['shop']) }
   return {
     colX: [90, 330, 610],
+    areas: areas(['shop', 'cdn']),
     nodes: [
       { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['cdn'] },
       { id: 'cdn', kind: 'cache', col: 1, label: 'CDN edge', hitRate, to: ['origin'], netMs: 10 },

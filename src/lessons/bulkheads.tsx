@@ -1,4 +1,4 @@
-import type { NodeSpec, Topology } from '../sim/types'
+import type { Area, NodeSpec, Topology } from '../sim/types'
 import type { TrafficCase } from '../sim/runner'
 import { SERVER_COLORS } from '../render/palette'
 import { designCost } from './designs'
@@ -44,7 +44,14 @@ function shop(o: Shape, checkoutShare = CHECKOUTS / NORMAL): Topology {
     ...b.map((id, i) => server(id, i, o.split ? `Browse ${NAMES[i]}` : `Server ${NAMES[i]}`)),
     ...c.map((id, i) => ({ ...server(id, b.length + i, `Checkout ${NAMES[i]}`), color: SERVER_COLORS[(i + 4) % SERVER_COLORS.length] })),
   ]
-  return { colX: [70, 220, 395, 610], nodes }
+  // a bulkhead is a wall between compartments: browsing and checkouts each get their own; without one, everyone shares one room
+  const areas: Area[] = o.split
+    ? [
+        ...(b.length ? [{ id: 'browse', label: 'Browsing', tone: 'zoneA' as const, around: b, tight: true }] : []),
+        ...(c.length ? [{ id: 'checkout', label: 'Checkouts', tone: 'zoneC' as const, around: c, tight: true }] : []),
+      ]
+    : b.length ? [{ id: 'shared', label: 'Shared', tone: 'city', around: b, tight: true }] : []
+  return { colX: [70, 220, 395, 610], nodes, areas }
 }
 const shapeOf = (d: Design): Shape => ({ browse: Number(d.browse), checkout: Number(d.checkout), split: d.split === 'bulkhead' })
 const topology = (d: Design) => shop(shapeOf(d))
