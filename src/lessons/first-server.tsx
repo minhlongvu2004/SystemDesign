@@ -31,7 +31,7 @@ const hidden: TrafficCase[] = [
   { name: 'Quiet morning', desc: '200 req/s', need: 200, at: t => Math.min(200, 200 * t), dur: 5, from: 1.5 },
   { name: 'Lunchtime', desc: '450 req/s', need: 450, at: t => Math.min(450, 450 * t), dur: 6, from: 1.5 },
   { name: 'Evening peak', desc: '600 req/s, wobbling up to 660', need: 660, at: t => Math.min(1, t) * 600 * burst(t), dur: 7, from: 1.5 },
-  { name: 'Flash sale', desc: '150 → 700 req/s in an instant', need: 700, at: t => (t < 1.5 ? 150 : 640 * burst(t)), dur: 7, from: 1.5 },
+  { name: 'Flash sale', desc: '150 → 700 req/s in an instant', need: 700, at: t => (t < 1.5 ? 150 : 700), dur: 9, from: 1.5 },
 ]
 
 export const firstServer: Lesson = {
