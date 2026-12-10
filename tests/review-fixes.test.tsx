@@ -46,13 +46,14 @@ describe('final review fixes', () => {
     expect(initialLessonState(loadBalancing, { design: { small: NaN } as never }).design).toEqual(start)
   })
 
-  it('counts service time in the reply time, like the prototype', () => {
+  it('counts network + one fixed work time in a quiet server's reply time, whatever its size', () => {
+    // engine fidelity fix (2026-12-10): reply time = queue wait + WORK_S, no longer the dot's 50/capacity occupancy
     const w = createWorld(direct(server('a', 1000)), 1)
     setTraffic(w, 100)
     for (let i = 0; i < 600; i++) stepWorld(w)
     const ms = liveStats(w).ms!
-    expect(ms).toBeGreaterThan(85)
-    expect(ms).toBeLessThan(110)
+    expect(ms).toBeGreaterThan(48)
+    expect(ms).toBeLessThan(60)
   })
 
   it('does not reallocate the canvas every frame at fractional zoom', () => {
