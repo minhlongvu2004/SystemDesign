@@ -160,7 +160,7 @@ export function useSimulation(tailMood = false): SimController {
           }
         }
       }
-      moodNow.current = mood.current.update(moodTarget(liveStats(current()), tailRef.current), Math.min(dt, 0.1))
+      moodNow.current = mood.current.update(moodTarget(liveStats(current()), tailRef.current), Math.min(dt, 0.1), current())
       const ctx = canvasRef.current && fitCanvas(canvasRef.current, W, H)
       if (ctx) drawWorld(ctx, current(), { mood: moodNow.current, reducedMotion: reduced, banner: runRef.current ? bannerFor(runRef.current) : undefined })
       id = requestAnimationFrame(frame)

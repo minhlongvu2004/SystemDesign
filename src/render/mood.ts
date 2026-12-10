@@ -10,12 +10,19 @@ export function moodTarget(s: LiveStats, tail = false): Mood {
   return 0
 }
 
-/** Mood worsens after the target holds 0.4 s and recovers after 1.2 s, so it never flickers. */
-export function createMoodTracker(): { update(target: Mood, dt: number): Mood } {
+/** Mood worsens after the target holds 0.4 s and recovers after 1.2 s, so it never flickers.
+ *  `world`: whatever is being shown; when it changes (a new step, a replay, the next case) the shoppers start calm again. */
+export function createMoodTracker(): { update(target: Mood, dt: number, world?: object): Mood } {
   let mood: Mood = 0
   let hold = 0
+  let shown: object | undefined
   return {
-    update(target, dt) {
+    update(target, dt, world) {
+      if (world !== shown) {
+        shown = world
+        mood = 0
+        hold = 0
+      }
       if (target === mood) {
         hold = 0
         return mood

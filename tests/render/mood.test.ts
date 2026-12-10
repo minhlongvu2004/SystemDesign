@@ -36,3 +36,18 @@ describe('createMoodTracker', () => {
     expect(hold(t, 2, 0.3)).toBe(0)
   })
 })
+
+describe('mood across worlds', () => {
+  it('starts calm when a new world is shown, instead of carrying over the last one\'s anger', () => {
+    const t = createMoodTracker()
+    const a = {}, b = {}
+    expect(t.update(2, 0.5, a)).toBe(2)
+    expect(t.update(0, 0.016, b)).toBe(0)
+  })
+  it('keeps following the same world as before', () => {
+    const t = createMoodTracker()
+    const a = {}
+    t.update(2, 0.5, a)
+    expect(t.update(0, 0.016, a)).toBe(2)
+  })
+})
