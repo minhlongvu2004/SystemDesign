@@ -8,9 +8,9 @@ export const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
 /** Real traffic wobbles ±10% around its level. */
 export const burst = (t: number) => 1 + 0.1 * Math.sin(t * 2.3)
 
-/** Steady practice runs at a few traffic levels. */
+/** Steady practice runs at a few traffic levels, long enough (7 s) for an overloaded part's queue to fill and start failing. */
 export const steadyExamples = (levels: number[]): TrafficCase[] =>
-  levels.map((v, i) => ({ name: `Example ${i + 1}`, desc: `${fmt(v)} req/s`, need: v, at: () => v, dur: 3, from: 1 }))
+  levels.map((v, i) => ({ name: `Example ${i + 1}`, desc: `${fmt(v)} req/s`, need: v, at: () => v, dur: 7, from: 1 }))
 
 export interface ServerPick {
   label: string
