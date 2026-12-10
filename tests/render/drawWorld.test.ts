@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { drawWorld } from '../../src/render/drawWorld'
 import { drawChart } from '../../src/render/drawChart'
-import { createWorld, stepWorld, setTraffic } from '../../src/sim/world'
-import { balanced, server } from '../sim/helpers'
+import { createWorld, stepWorld, setTraffic, killNode } from '../../src/sim/world'
+import { balanced, direct, server } from '../sim/helpers'
 
 function ctx2d() {
   const c = document.createElement('canvas')
@@ -230,5 +230,34 @@ describe('drawWorld: circuit breaker', () => {
     const ctx = ctx2d()
     drawWorld(ctx, await lessonWorld(1, 6), { mood: 2, reducedMotion: true })
     expect(texts(ctx)).toContain('out of slots!')
+  })
+})
+
+describe('drawWorld with zones and regions', () => {
+  const zoned = () => {
+    const t = direct(server('main', 2000, 'Main'), server('standby', 2000, 'Standby'))
+    t.nodes[0].to = ['main', 'standby']
+    t.areas = [
+      { id: 'city', label: 'Your city', tone: 'city', around: ['zA', 'zB'] },
+      { id: 'zA', label: 'Zone A', tone: 'zoneA', around: ['main'], darkWhen: 'main' },
+      { id: 'zB', label: 'Zone B', tone: 'zoneB', around: ['standby'] },
+      { id: 'zC', label: 'Zone C', tone: 'zoneC', rect: { x: 300, y: 20, w: 200, h: 60 }, note: 'empty' },
+    ]
+    return t
+  }
+  it('labels each zone and the region around them', () => {
+    const w = createWorld(zoned(), 1)
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    const t = texts(ctx)
+    expect(t).toEqual(expect.arrayContaining(['YOUR CITY', 'ZONE A', 'ZONE B', 'ZONE C · empty']))
+    expect(t.some(s => /power cut/.test(s))).toBe(false)
+  })
+  it('shows a power cut on the zone whose server died', () => {
+    const w = createWorld(zoned(), 1)
+    killNode(w, 'main')
+    const ctx = ctx2d()
+    drawWorld(ctx, w, { mood: 0, reducedMotion: false })
+    expect(texts(ctx)).toContain('ZONE A · ⚡ power cut')
   })
 })

@@ -6,6 +6,7 @@ import { nextHop, poolUsed } from '../sim/ops'
 import { hitRateNow } from '../sim/blocks/cache'
 import { ejected } from '../sim/blocks/balancer'
 import type { Mood } from './mood'
+import { drawAreas, serverCardWidth } from './drawAreas'
 import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
 import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, QUEUE_CARD, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
 
@@ -18,13 +19,13 @@ export interface DrawView {
 
 const RULE_NAMES = { rr: 'round robin', random: 'random', least: 'least busy', key: 'by key' } as const
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
-const serverWidth = (s: ServerState) => (s.capacity >= 2000 ? 150 : 132)
 
 export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawView): void {
   ctx.fillStyle = CANVAS_BG
   ctx.fillRect(0, 0, W, H)
   ctx.fillStyle = GRID_DOT
   for (let x = 9; x < W; x += 18) for (let y = 9; y < H; y += 18) ctx.fillRect(x, y, 1.4, 1.4)
+  drawAreas(ctx, w)
   if (view.banner) text(ctx, view.banner, W / 2, 24, '600 13px Inter', BANNER_TEXT)
 
   const nodes = w.topology.nodes
@@ -188,8 +189,7 @@ function drawCache(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
 
 function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reducedMotion: boolean): void {
   const s = w.nodes[n.id] as ServerState, p = w.pos[n.id]
-  ctx.font = '600 12.5px Inter'
-  const x = p.x - EDGE.server, y = p.y, wd = Math.max(serverWidth(s), Math.ceil(ctx.measureText(n.label).width) + 66)
+  const x = p.x - EDGE.server, y = p.y, wd = serverCardWidth(ctx, s, n.label)
   const hot = w.now - s.lastDrop < 0.6
   const idle = w.now - s.lastServe > 1 && !s.queue.length && !s.busy
   let st: (typeof SERVER_STATE)[keyof typeof SERVER_STATE] = SERVER_STATE.healthy
@@ -224,6 +224,7 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
     text(ctx, '!', x + wd - 2, y - 23.5, '800 12px Inter', '#ffffff')
     ctx.globalAlpha = 1
   }
+  if (!s.alive) return
   const slot = wd / s.qmax, q = s.queue.length
   for (let k = 0; k < s.qmax; k++) {
     ctx.fillStyle = k < q ? (q > s.qmax * 0.7 ? QUEUE.high : q > s.qmax * 0.35 ? QUEUE.mid : QUEUE.low) : QUEUE.empty

@@ -81,9 +81,26 @@ export interface NodeSpec {
   y?: number
 }
 
+/** A coloured backdrop on the canvas (a zone, a region), drawn behind the parts. Drawing only: the simulation ignores it. */
+export interface Area {
+  id: string
+  label: string
+  tone: 'zoneA' | 'zoneB' | 'zoneC' | 'city' | 'region' | 'overseas'
+  /** drawn around these parts (or around other areas, by area id) */
+  around?: string[]
+  /** or this fixed box, for an area with nothing in it */
+  rect?: { x: number; y: number; w: number; h: number }
+  /** shown after the label, e.g. 'empty' */
+  note?: string
+  /** the area goes dark (a power cut) while this part is dead */
+  darkWhen?: NodeId
+}
+
 export interface Topology {
   colX: number[]
   nodes: NodeSpec[]
+  /** coloured backdrops: zones and regions */
+  areas?: Area[]
 }
 
 export interface Vec {

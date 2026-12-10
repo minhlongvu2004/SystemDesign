@@ -1,4 +1,4 @@
-import type { CaseEvent, NodeSpec, Topology } from '../sim/types'
+import type { Area, CaseEvent, NodeSpec, Topology } from '../sim/types'
 import type { TrafficCase } from '../sim/runner'
 import { designCost } from './designs'
 import { burst, fmt, steadyExamples } from './shop'
@@ -29,7 +29,35 @@ function shop(standby?: StandbyId): Topology {
   const main: NodeSpec = { id: 'main', kind: 'server', col: 1, label: 'Main · Zone A', capacity: CAP, color: '#3b82f6', netMs: 20, y: standby ? 135 : undefined }
   const nodes: NodeSpec[] = [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: standby ? ['main', 'standby'] : ['main'] }, main]
   if (standby) nodes.push({ id: 'standby', kind: 'server', col: 1, label: `Standby · ${STANDBYS[standby].short}`, capacity: STANDBYS[standby].cap, color: '#14b8a6', netMs: STANDBYS[standby].netMs, y: 290 })
-  return { colX: [130, 470], nodes }
+  return { colX: [130, 470], nodes, areas: areas(standby) }
+}
+
+/** Zones as coloured buildings inside your city; a region is a separate box further away (overseas: across an ocean). */
+function areas(standby?: StandbyId): Area[] {
+  const zoneA: Area = { id: 'zA', label: 'Zone A', tone: 'zoneA', around: ['main'], darkWhen: 'main' }
+  if (!standby) {
+    // only Zone A is used: the other buildings in the city stand empty
+    return [
+      { id: 'city', label: 'Your city', tone: 'city', around: ['zC', 'zA', 'zB'] },
+      { id: 'zC', label: 'Zone C', tone: 'zoneC', note: 'empty', rect: { x: 396, y: 66, w: 175, h: 70 } },
+      zoneA,
+      { id: 'zB', label: 'Zone B', tone: 'zoneB', note: 'empty', rect: { x: 396, y: 280, w: 175, h: 70 } },
+    ]
+  }
+  if (standby === 'nearRegion' || standby === 'farRegion') {
+    const far = standby === 'farRegion'
+    return [
+      { id: 'city', label: 'Your city', tone: 'city', around: ['zA'] },
+      zoneA,
+      { id: 'away', label: far ? 'Overseas region' : 'Next region · neighbouring state', tone: far ? 'overseas' : 'region', around: ['standby'] },
+    ]
+  }
+  const inC = standby === 'zoneC'
+  return [
+    { id: 'city', label: 'Your city', tone: 'city', around: ['zA', 'zS'] },
+    zoneA,
+    { id: 'zS', label: inC ? 'Zone C' : 'Zone B', tone: inC ? 'zoneC' : 'zoneB', around: ['standby'] },
+  ]
 }
 const topology = (d: Design) => shop(standbyOf(d))
 

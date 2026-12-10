@@ -37,3 +37,15 @@ export const SERVER_STATE = {
 export const QUEUE = { empty: '#eef2f7', low: '#94a3b8', mid: '#f59e0b', high: '#ef4444' }
 
 export const CHART = { bg: '#ffffff', grid: '#eef2f7', label: '#64748b', boundary: '#cfd9e6', traffic: '#94a3b8', served: '#10b981', dropped: 'rgba(239,68,68,.18)' }
+
+/** Backdrops for zones and regions (see Topology.areas). */
+export const AREA = {
+  zoneA: { fill: '#eef5ff', stroke: '#bfd5fb', text: '#1d4ed8' },
+  zoneB: { fill: '#ecfbf7', stroke: '#a3e8d6', text: '#0f766e' },
+  zoneC: { fill: '#fff9ea', stroke: '#fbdf98', text: '#a16207' },
+  city: { fill: 'rgba(248,250,252,0.6)', stroke: '#94a3b8', text: '#475569' },
+  region: { fill: '#f6f3ff', stroke: '#d9ccfb', text: '#6d28d9' },
+  overseas: { fill: '#fdf2fa', stroke: '#f5c2e3', text: '#a21caf' },
+  dark: { fill: '#1e293b', stroke: '#0f172a', text: '#fbbf24' },
+  ocean: '#93c5fd',
+} as const
