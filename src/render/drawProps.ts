@@ -34,13 +34,17 @@ export function receipts(ctx: Ctx, w: World, id: string, x: number, y: number, w
   slips.set(w, byWorld)
   const slip = byWorld.get(id) ?? { lastServe: s.lastServe, lastDup: s.lastDup, lastAt: -1, order: 1040, lines: [] }
   byWorld.set(id, slip)
-  if (s.lastDup > slip.lastDup) {
-    slip.lastDup = s.lastDup
-    slip.lines.push({ order: slip.order, dup: true })
-  } else if (s.lastServe > slip.lastServe && w.now - slip.lastAt >= 0.3) {
-    slip.lastServe = s.lastServe
-    slip.lastAt = w.now
-    slip.lines.push({ order: ++slip.order, dup: false })
+  // at most one line every 0.3 s, so a storm of double charges stays readable; each is a different order charged twice
+  if (w.now - slip.lastAt >= 0.3) {
+    if (s.lastDup > slip.lastDup) {
+      slip.lastDup = s.lastDup
+      slip.lastAt = w.now
+      slip.lines.push({ order: ++slip.order, dup: true })
+    } else if (s.lastServe > slip.lastServe) {
+      slip.lastServe = s.lastServe
+      slip.lastAt = w.now
+      slip.lines.push({ order: ++slip.order, dup: false })
+    }
   }
   slip.lines = slip.lines.slice(-4)
   const h = 30 + 15 * 4
@@ -87,7 +91,8 @@ export function retryPile(ctx: Ctx, w: World, x: number, top: number): void {
   if (n) text(ctx, `↻ ${n} retrying${n > shown ? '…' : ''}`, x, top - 14 - Math.max(rows, 1) * 8, '600 11px Inter', RETRY_COLOR)
 }
 
-const HALF_H: Record<string, [number, number]> = { balancer: [38, 38], server: [26, 34], database: [26, 34] }
+// [above centre, below centre]: clear of each card, and of a balancer's rule label
+const HALF_H: Record<string, [number, number]> = { balancer: [38, 62], server: [26, 34], database: [26, 34] }
 
 /** A beating heart between a main part and its standby. When the main one dies the beat stops (the standby's own card shows it taking over). */
 export function heartbeats(ctx: Ctx, w: World, reducedMotion: boolean): void {
@@ -176,15 +181,30 @@ export function replyChart(ctx: Ctx, w: World, x: number, y: number, wd: number,
   text(ctx, `slowest 5%: ${Math.round(p95)} ms+`, x + wd - 10, y + 12, '700 9.5px Inter', '#dc2626', 'right')
 }
 
-/** A hash ring above a cache: each node owns the arc before it. Keys that moved (being fetched again) light up red. */
-export function hashRing(ctx: Ctx, cx: number, cy: number, nodes: number, moved: number): void {
+/** How a cache spreads keys over its nodes, above its card: `mod` buckets, or a hash ring (with virtual nodes, each node appears
+ *  several times around it). While keys that moved are being fetched again, that share lights up red. */
+export function hashRing(ctx: Ctx, cx: number, cy: number, nodes: number, scheme: 'mod' | 'ring' | 'vnodes', moved: number): void {
+  const hot = moved > 0.005
+  const title = hot ? `${Math.round(moved * 100)}% of keys moved` : scheme === 'mod' ? `hash mod ${nodes}` : scheme === 'ring' ? `hash ring · ${nodes} nodes` : `ring · ${nodes} nodes × 3 virtual`
+  const NODE_COLORS = ['#0e7490', '#7c3aed', '#d97706', '#16a34a', '#db2777']
+  if (scheme === 'mod') {
+    // one bucket per node; a key goes to bucket (hash mod n), so changing n reshuffles almost everything
+    const bw = 22, gap = 6, x0 = cx - (nodes * bw + (nodes - 1) * gap) / 2
+    for (let k = 0; k < nodes; k++) {
+      roundRect(ctx, x0 + k * (bw + gap), cy - 12, bw, 24, 5, hot ? '#fee2e2' : '#ecfeff', hot ? '#f87171' : NODE_COLORS[k % NODE_COLORS.length], 1.6)
+      text(ctx, String(k), x0 + k * (bw + gap) + bw / 2, cy, '700 11px "JetBrains Mono"', hot ? '#dc2626' : NODE_COLORS[k % NODE_COLORS.length])
+    }
+    text(ctx, title, cx, cy - 26, '700 10.5px Inter', hot ? '#dc2626' : '#0e7490')
+    return
+  }
   const r = 30
   line(ctx, '#a5f3fc', 6, () => { ctx.arc(cx, cy, r, 0, Math.PI * 2) })
-  if (moved > 0.005) line(ctx, '#f87171', 6, () => { ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + moved * Math.PI * 2) })
-  for (let k = 0; k < nodes; k++) {
-    const a = -Math.PI / 2 + (k / nodes) * Math.PI * 2 + 0.4
-    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5, 0, Math.PI * 2)
-    ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#0e7490'; ctx.stroke()
+  if (hot) line(ctx, '#f87171', 6, () => { ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.min(1, moved) * Math.PI * 2) })
+  const per = scheme === 'vnodes' ? 3 : 1, total = nodes * per
+  for (let k = 0; k < total; k++) {
+    const a = -Math.PI / 2 + (k / total) * Math.PI * 2 + 0.4
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, per > 1 ? 3.6 : 5, 0, Math.PI * 2)
+    ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = NODE_COLORS[k % nodes % NODE_COLORS.length]; ctx.stroke()
   }
-  text(ctx, moved > 0.005 ? `${Math.round(moved * 100)}% of keys moved` : `hash ring · ${nodes} nodes`, cx, cy - r - 14, '700 10.5px Inter', moved > 0.005 ? '#dc2626' : '#0e7490')
+  text(ctx, title, cx, cy - r - 14, '700 10.5px Inter', hot ? '#dc2626' : '#0e7490')
 }

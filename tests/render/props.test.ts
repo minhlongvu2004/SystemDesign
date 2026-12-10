@@ -74,12 +74,16 @@ describe('lesson props', () => {
     expect(draw(run(t, 300, 10))).toContain('🛒 33% of carts')
     expect(draw(run(t, 300, 10, w => killNode(w, 's')))).toContain('🛒 its carts are gone')
   })
-  it('a slow server shows the answers it is holding back', () => {
-    const t: Topology = { colX: [80, 400], nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['s'] }, srv('s')] }
-    const w = createWorld(t, 1, [{ at: 0, kind: 'lag', node: 's', s: 0.4 }])
-    setTraffic(w, 500)
-    for (let i = 0; i < 40; i++) stepWorld(w)
-    expect(draw(w).some(s => /^⏳ \d+ held$/.test(s))).toBe(true)
+  it('a slow server shows the answers it is holding back, only where the lesson asks for it', () => {
+    const held = (heldPile: boolean) => {
+      const t: Topology = { colX: [80, 400], nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['s'] }, srv('s')], heldPile }
+      const w = createWorld(t, 1, [{ at: 0, kind: 'lag', node: 's', s: 0.4 }])
+      setTraffic(w, 500)
+      for (let i = 0; i < 40; i++) stepWorld(w)
+      return draw(w).some(s => /^⏳ \d+ held$/.test(s))
+    }
+    expect(held(true)).toBe(true)
+    expect(held(false)).toBe(false)
   })
   it('a topology with a reply chart draws where the slowest 5% start', () => {
     const t: Topology = { colX: [80, 400], nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['s'] }, srv('s')], replyChart: true }
@@ -92,7 +96,7 @@ describe('lesson props', () => {
       colX: [80, 300, 600],
       nodes: [
         { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['c'] },
-        { id: 'c', kind: 'cache', col: 1, label: 'Cache', hitRate: 0.8, ring: 4, to: ['db'] },
+        { id: 'c', kind: 'cache', col: 1, label: 'Cache', hitRate: 0.8, ring: { nodes: 4, scheme: 'ring' }, to: ['db'] },
         { id: 'db', kind: 'database', col: 2, label: 'DB', capacity: 3000, color: '#8b5cf6' },
       ],
     }
@@ -101,5 +105,22 @@ describe('lesson props', () => {
     setTraffic(w, 300)
     for (let i = 0; i < 30; i++) stepWorld(w)
     expect(draw(w)).toContain('50% of keys moved')
+    // it stays at the share that moved while those keys are fetched again, rather than shrinking as they come back
+    for (let i = 0; i < 360; i++) stepWorld(w)
+    expect(draw(w)).toContain('50% of keys moved')
+  })
+  it('a cache spread by hash mod n shows numbered buckets, not a ring', () => {
+    const t: Topology = {
+      colX: [80, 300, 600],
+      nodes: [
+        { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['c'] },
+        { id: 'c', kind: 'cache', col: 1, label: 'Cache', hitRate: 0.8, ring: { nodes: 4, scheme: 'mod' }, to: ['db'] },
+        { id: 'db', kind: 'database', col: 2, label: 'DB', capacity: 3000, color: '#8b5cf6' },
+      ],
+    }
+    const text = draw(run(t, 300, 10))
+    expect(text).toContain('hash mod 4')
+    expect(text).toEqual(expect.arrayContaining(['0', '1', '2', '3']))
+    expect(text.some(s => s.startsWith('hash ring'))).toBe(false)
   })
 })

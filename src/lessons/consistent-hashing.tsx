@@ -30,7 +30,7 @@ function shop(scheme: Scheme = 'mod', bigDb = false): Topology {
   const nodes: NodeSpec[] = [
     { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'] },
     { id: 'web', kind: 'server', col: 1, label: 'Web server', capacity: 12000, color: '#3b82f6', to: ['cache'] },
-    { id: 'cache', kind: 'cache', col: 2, label: '4 cache nodes', ring: 4, hitRate: HIT, lose: { add: HIT * m.add, crash: HIT * m.crash }, to: ['db'] },
+    { id: 'cache', kind: 'cache', col: 2, label: '4 cache nodes', ring: { nodes: 4, scheme }, hitRate: HIT, lose: { add: HIT * m.add, crash: HIT * m.crash }, to: ['db'] },
     { id: 'db', kind: 'database', col: 3, label: bigDb ? 'Big database' : 'Database', capacity: bigDb ? DB.big : DB.normal, color: '#8b5cf6' },
   ]
   return { colX: [75, 250, 440, 615], nodes }

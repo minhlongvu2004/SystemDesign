@@ -91,8 +91,9 @@ export interface NodeSpec {
   noBackup?: boolean
   /** Drawing only. A small tag above the card saying what this part holds (e.g. its share of carts); `deadText` once it has died. */
   tag?: { text: string; deadText?: string }
-  /** Drawing only. Caches: drawn with a hash ring of this many nodes; keys that moved light up while they refill. */
-  ring?: number
+  /** Drawing only. Caches: how keys are spread over `nodes` cache nodes, drawn above the card: `mod` buckets (hash mod n),
+   *  a hash `ring`, or a ring with virtual nodes (`vnodes`). The share of keys that moved lights up while they refill. */
+  ring?: { nodes: number; scheme: 'mod' | 'ring' | 'vnodes' }
 }
 
 /** A coloured backdrop on the canvas (a zone, a region), drawn behind the parts. Drawing only: the simulation ignores it. */
@@ -123,6 +124,8 @@ export interface Topology {
   areas?: Area[]
   /** Drawing only: a live chart of reply times in the corner, marking where the slowest 5% start */
   replyChart?: boolean
+  /** Drawing only: a slow server shows the answers it is holding back, piled beside its card */
+  heldPile?: boolean
 }
 
 export interface Vec {

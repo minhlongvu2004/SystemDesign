@@ -45,11 +45,11 @@ function shop(o: Shape = {}): Topology {
   return { colX: [70, 230, 430, 640], nodes, areas: areas(o) }
 }
 
-/** Zone A holds the web server and the main database; a zone copy sits in Zone B next door, a region copy far away. A region outage darkens both zones. */
+/** Zone A holds the main database; a zone copy sits in Zone B next door, a region copy far away. A region outage darkens both zones. */
 function areas(o: Shape): Area[] {
   const outage = { darkWhen: ['db', 'near'], darkLabel: 'region outage' }
   return [
-    { id: 'zA', label: 'Zone A', tone: 'zoneA', around: ['web', 'db'], ...outage },
+    { id: 'zA', label: 'Zone A', tone: 'zoneA', around: ['db'], ...outage },
     o.near ? { id: 'zB', label: 'Zone B', tone: 'zoneB', around: ['near'], ...outage } : { id: 'zB', label: 'Zone B', tone: 'zoneB', note: 'empty', rect: { x: 566, y: 80, w: 174, h: 96 } },
     o.far ? { id: 'r2', label: 'Region 2', tone: 'region', around: ['far'] } : { id: 'r2', label: 'Region 2', tone: 'region', note: 'empty', rect: { x: 566, y: 250, w: 174, h: 96 } },
   ]

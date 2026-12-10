@@ -201,7 +201,8 @@ function drawCache(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
   // a gauge of how much it answers right now: it drains when items go missing and fills back up as they're fetched again
   roundRect(ctx, p.x - 32, p.y + 25, 64, 5, 2.5, '#cffafe')
   roundRect(ctx, p.x - 32, p.y + 25, 64 * now, 5, 2.5, c.cold ? DROP_DOT : CACHE.icon)
-  if (n.ring) hashRing(ctx, p.x, p.y - 82, n.ring, c.hitRate > 0 ? Math.max(0, (c.hitRate - now) / c.hitRate) : 0)
+  // the share of keys that moved: what the lose event took, out of everything the cache answers (not what's still missing)
+  if (n.ring) hashRing(ctx, p.x, p.y - 82, n.ring.nodes, n.ring.scheme, c.cold && c.hitRate > 0 ? c.cold.share / c.hitRate : 0)
   text(ctx, `${Math.round(now * 100)}% hits${c.cold ? ' · refilling' : ''}${n.replica && !c.cold ? ' · replica' : ''}`, p.x, p.y + 52, '11.5px Inter', c.cold ? DROP_DOT : CACHE.sub)
 }
 
@@ -255,7 +256,7 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
   }
   text(ctx, sub, tx, y + 17, '10.5px Inter', st.text, 'left')
   if (n.receipts) receipts(ctx, w, n.id, x + 6, y + 42, wd - 12)
-  if (s.alive && s.lagging.length) heldPile(ctx, x + wd + 12, y, s.lagging.length)
+  if (w.topology.heldPile && s.alive && s.lagging.length) heldPile(ctx, x + wd + 12, y, s.lagging.length)
   if (hot && s.alive) {
     ctx.globalAlpha = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(w.now * 10)
     ctx.beginPath(); ctx.arc(x + wd - 2, y - 24, 9, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill()

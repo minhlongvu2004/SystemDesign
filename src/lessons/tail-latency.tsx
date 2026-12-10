@@ -27,7 +27,7 @@ function shop(caps: number[], eject = false): Topology {
     { id: 'lb', kind: 'balancer', col: 1, label: 'Load balancer', rule: 'least', ejectSlow: eject, to: ids },
     ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 2, label: `${caps[i] > SMALL.cap ? 'Large' : 'Small'} ${NAMES[i]}`, capacity: caps[i], color: SERVER_COLORS[i % SERVER_COLORS.length] })),
   ]
-  return { colX: [90, 300, 560], nodes, replyChart: true }
+  return { colX: [90, 300, 560], nodes, replyChart: true, heldPile: true }
 }
 const bigs = (n: number) => Array<number>(n).fill(BIG.cap)
 /** Large servers first: the slow one is always Server A, so it's a large one when there is one. */
