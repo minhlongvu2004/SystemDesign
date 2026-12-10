@@ -68,11 +68,8 @@ describe('lesson 11: autoscaling', () => {
       expect(grade(L, d(1, true), seed).accepted).toBe(false)
       expect(grade(L, d(2, false), seed).accepted).toBe(false)
       expect(grade(L, d(3, false), seed).accepted).toBe(false)
+      expect(grade(L, d(2, true, 't85'), seed).accepted).toBe(false)
     }
-    // the late rule fails nearly always (a rare lucky seed may slip through)
-    let failed = 0
-    for (let seed = 1; seed <= 12; seed++) if (!grade(L, d(2, true, 't85'), seed).accepted) failed++
-    expect(failed).toBeGreaterThanOrEqual(10)
   })
 
   it('hints say what the rule actually had running', () => {

@@ -25,12 +25,10 @@ describe('lesson 1: your first server', () => {
     }
   })
   it('keeps the verdicts across seeds', () => {
-    let midFailed = 0
     for (let seed = 1; seed <= 15; seed++) {
       expect(grade(L, one('medium'), seed).accepted).toBe(true)
       expect(grade(L, one('small'), seed).accepted).toBe(false)
-      if (!grade(L, one('mid'), seed).accepted) midFailed++
+      expect(grade(L, one('mid'), seed).accepted).toBe(false)
     }
-    expect(midFailed).toBeGreaterThanOrEqual(13)
   })
 })

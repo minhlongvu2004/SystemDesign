@@ -26,16 +26,12 @@ describe('lesson 7: message queues', () => {
   })
   it('fails one worker with a big queue because orders wait too long', () => expect(hintFor(d(1, 'queueL'))).toContain('waited too long'))
   it('keeps the verdicts across seeds', () => {
-    let tooSmall = 0
     for (let seed = 1; seed <= 12; seed++) {
       expect(grade(L, d(2, 'queueM'), seed).accepted).toBe(true)
       expect(grade(L, d(2, 'queueL'), seed).accepted).toBe(true)
       expect(grade(L, d(2, 'queueS'), seed).accepted).toBe(false)
       expect(grade(L, d(1, 'queueL'), seed).accepted).toBe(false)
-      if (!grade(L, d(2, 'queueT'), seed).accepted) tooSmall++
+      expect(grade(L, d(2, 'queueT'), seed).accepted).toBe(false)
     }
-    // the 3,000-order queue is short of the 3,900 and 4,000 backlogs: it fails nearly always, and always at the real seed
-    expect(tooSmall).toBeGreaterThanOrEqual(11)
-    expect(grade(L, d(2, 'queueT')).accepted).toBe(false)
   })
 })

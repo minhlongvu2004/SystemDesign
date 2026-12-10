@@ -32,6 +32,7 @@ describe('lesson 9: read replicas', () => {
       expect(grade(L, d(1, 1), seed).accepted).toBe(true)
       expect(grade(L, d(3), seed).accepted).toBe(true)
       expect(grade(L, d(2), seed).accepted).toBe(false)
+      expect(grade(L, d(0, 0, true), seed).accepted).toBe(false)
     }
   })
 })

@@ -35,6 +35,7 @@ describe('lesson 5: rate limiting', () => {
       expect(grade(L, d(true, 'relaxed'), seed).accepted).toBe(false)
       expect(grade(L, d(true, 'strict'), seed).accepted).toBe(false)
       expect(grade(L, d(true, 'tight'), seed).accepted).toBe(false)
+      expect(grade(L, d(false, 'balanced', 2), seed).accepted).toBe(false)
     }
   })
 })

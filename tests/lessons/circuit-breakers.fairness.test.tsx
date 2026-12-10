@@ -51,7 +51,6 @@ describe('lesson 15: circuit breakers', () => {
   })
 
   it('keeps the verdicts across seeds', () => {
-    let near = 0
     for (let seed = 1; seed <= 12; seed++) {
       expect(grade(L, d('tight', 2), seed).accepted).toBe(true)
       expect(grade(L, d('cautious', 3), seed).accepted).toBe(true)
@@ -60,8 +59,7 @@ describe('lesson 15: circuit breakers', () => {
       expect(grade(L, d('quick', 4), seed).accepted).toBe(false)
       expect(grade(L, d('twitchy', 4), seed).accepted).toBe(false)
       expect(grade(L, d('none', 4), seed).accepted).toBe(false)
-      if (!grade(L, d('cautious', 2), seed).accepted) near++
+      expect(grade(L, d('cautious', 2), seed).accepted).toBe(false)
     }
-    expect(near).toBeGreaterThanOrEqual(10)
   })
 })

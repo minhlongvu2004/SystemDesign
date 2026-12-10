@@ -44,7 +44,7 @@ describe('lesson 3: load balancing is fair', () => {
   })
 
   it('keeps the verdicts across seeds', () => {
-    for (const seed of [3, 11, 29]) {
+    for (let seed = 1; seed <= 12; seed++) {
       expect(grade(L, d(4, 0, true, 'rr'), seed).accepted).toBe(true)
       expect(grade(L, d(4, 0, true, 'least'), seed).accepted).toBe(true)
       expect(grade(L, d(3, 0, true, 'rr'), seed).accepted).toBe(false)
