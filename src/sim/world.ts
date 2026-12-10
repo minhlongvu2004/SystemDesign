@@ -34,8 +34,8 @@ export function setBots(w: World, reqPerSec: number, clients = 1): void {
   if (!w.topology.nodes.some(n => n.kind === 'bots')) reqPerSec = 0
   w.botClients = Math.max(1, clients)
   if (reqPerSec === w.botTraffic) return
+  w.nextBotSpawn = nextAfterChange(w, w.nextBotSpawn, w.botTraffic, reqPerSec)
   w.botTraffic = reqPerSec
-  w.nextBotSpawn = reqPerSec > 0 ? w.now + dotGap(w, reqPerSec) : Infinity
 }
 
 /** A world as a lesson shows it: bots (if any) start at the rate the topology gives them. */
@@ -49,10 +49,20 @@ export function createShownWorld(t: Topology, seed: number, scheduled: CaseEvent
 /** Gap to the next dot: the time REQ_PER_DOT requests take to arrive at this rate, so dots are as bursty as real requests, not 50x more. */
 const dotGap = (w: World, reqPerSec: number) => w.rng.gamma(REQ_PER_DOT, reqPerSec)
 
+/**
+ * The next dot's time after the rate changes from `old` to `now`. A Gamma gap has memory, so it is never redrawn mid-gap
+ * (traffic that changes every frame would then never arrive): the time still to wait is stretched to the new rate.
+ */
+function nextAfterChange(w: World, next: number, old: number, now: number): number {
+  if (now <= 0) return Infinity
+  if (old <= 0 || !Number.isFinite(next)) return w.now + dotGap(w, now)
+  return w.now + Math.max(0, next - w.now) * (old / now)
+}
+
 export function setTraffic(w: World, reqPerSec: number): void {
   if (reqPerSec === w.traffic) return
+  w.nextSpawn = nextAfterChange(w, w.nextSpawn, w.traffic, reqPerSec)
   w.traffic = reqPerSec
-  w.nextSpawn = w.traffic > 0 ? w.now + dotGap(w, w.traffic) : Infinity
 }
 
 export function killNode(w: World, id: NodeId): void {
