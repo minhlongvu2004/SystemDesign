@@ -27,7 +27,11 @@ describe('lesson 5: rate limiting', () => {
   it('fails no limiter with a bot hint', () => expect(hintFor(d(false))).toContain('nothing stopped it'))
   it('fails a strict limit because real shoppers are turned away', () => expect(hintFor(d(true, 'strict'))).toContain('turned away'))
   it('fails a loose limit because a bot swarm gets in', () => expect(hintFor(d(true, 'loose'))).toContain('all got in'))
-  it('fails extra servers without a limiter', () => expect(grade(L, d(false, 'balanced', 2)).accepted).toBe(false))
+  // quiz Q3 says extra servers alone never survive the scraper: one or two extra, no limiter
+  it('fails extra servers without a limiter', () => {
+    expect(grade(L, d(false, 'balanced', 1)).accepted).toBe(false)
+    expect(grade(L, d(false, 'balanced', 2)).accepted).toBe(false)
+  })
   it('keeps the verdicts across seeds', () => {
     for (let seed = 1; seed <= 15; seed++) {
       expect(grade(L, d(true), seed).accepted).toBe(true)
@@ -35,6 +39,7 @@ describe('lesson 5: rate limiting', () => {
       expect(grade(L, d(true, 'relaxed'), seed).accepted).toBe(false)
       expect(grade(L, d(true, 'strict'), seed).accepted).toBe(false)
       expect(grade(L, d(true, 'tight'), seed).accepted).toBe(false)
+      expect(grade(L, d(false, 'balanced', 1), seed).accepted).toBe(false)
       expect(grade(L, d(false, 'balanced', 2), seed).accepted).toBe(false)
     }
   })
