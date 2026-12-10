@@ -1,5 +1,5 @@
 import type { BlockBehavior } from './index'
-import { REQ_PER_DOT, STEP, TIMEOUT_S } from '../constants'
+import { QUEUE_MIN_DOTS, REQ_PER_DOT, STEP, TIMEOUT_S, WORK_S } from '../constants'
 import { IN_COLOR, breakerFail, callPermit, eachHeld, guarded, holdDone, nextHop, poolUsed, recordDrop, recordServe, retryOrDrop, sendRequest } from '../ops'
 import type { Client, Hold, NodeId, ServerState, World } from '../types'
 
@@ -36,7 +36,8 @@ function watchCalls(w: World, id: NodeId): void {
 }
 
 /**
- * A server (or database): one worker, a first-in-first-out queue, and a time-based queue limit.
+ * A server (or database): one worker, a first-in-first-out queue, and a time-based queue limit (at least QUEUE_MIN_DOTS).
+ * Each dot takes REQ_PER_DOT / capacity of the worker's time, but reports queue wait + WORK_S as its reply time.
  * With a next hop (spec.to) it passes finished requests on instead of replying.
  * Opt-in extras: a pool, a call timeout and a circuit breaker (see NodeSpec), and the 'lag' event.
  */
@@ -46,7 +47,7 @@ export const server: BlockBehavior = {
     return {
       kind: 'server', capacity,
       service: REQ_PER_DOT / capacity,
-      qmax: Math.round((TIMEOUT_S * capacity) / REQ_PER_DOT),
+      qmax: Math.max(QUEUE_MIN_DOTS, Math.round((TIMEOUT_S * capacity) / REQ_PER_DOT)),
       queue: [], busy: null, freeAt: 0, inflight: 0, util: 0, bootAt: 0,
       lag: 0, lagAt: 0, lagging: [], lastDup: -9, guard: { state: 'closed', fails: [], openedAt: -9, trial: false, trialAt: -9 },
       alive: true, killedAt: null, detected: false, lastDrop: -9, lastServe: -9,
@@ -78,10 +79,16 @@ export const server: BlockBehavior = {
         for (const l of due) finish(w, id, l.total, l.client, l.write, l.tries, l.hold, l.done)
       }
     }
+    // busy %: the share of this step the worker spent working, not a yes/no sample at the step's end
+    const t0 = w.now - STEP
+    const worked = (start: number, end: number) => Math.max(0, Math.min(end, w.now) - Math.max(start, t0))
+    let busyFor = 0
     for (let g = 0; g < 40; g++) {
       if (s.busy && w.now >= s.busy.end) {
         const b = s.busy
-        const total = b.acc + w.now - b.enq
+        busyFor += worked(b.start, b.end)
+        // reply time: time spent waiting in line + a fixed work time (the dot's occupancy is throughput, not latency)
+        const total = b.acc + (b.start - b.enq) + WORK_S
         const wt = spec.writeTo
         const next = b.write && wt && w.specs[wt] ? wt : nextHop(w, id)
         if (next && w.specs[next]) {
@@ -102,9 +109,11 @@ export const server: BlockBehavior = {
       }
       if (!s.busy && s.queue.length) {
         const { enq, acc, client, write, tries, hold, done } = s.queue.shift()!
-        s.busy = { enq, acc, client, write, tries, hold, ...(done ? { done } : {}), end: Math.max(s.freeAt, enq) + s.service }
+        const start = Math.max(s.freeAt, enq)
+        s.busy = { enq, start, acc, client, write, tries, hold, ...(done ? { done } : {}), end: start + s.service }
       } else break
     }
-    s.util += ((s.busy ? 1 : 0) - s.util) * Math.min(1, STEP * 2.5)
+    if (s.busy) busyFor += worked(s.busy.start, s.busy.end)
+    s.util += (Math.min(1, busyFor / STEP) - s.util) * Math.min(1, STEP * 2.5)
   },
 }

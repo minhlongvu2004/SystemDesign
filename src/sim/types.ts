@@ -181,7 +181,7 @@ export interface ServerState {
   qmax: number
   /** waiting dots: when each joined the queue, and its time spent at earlier parts */
   queue: { enq: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold; done?: boolean }[]
-  busy: { enq: number; end: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold; done?: boolean } | null
+  busy: { enq: number; start: number; end: number; acc: number; client: Client; write: boolean; tries: number; hold?: Hold; done?: boolean } | null
   /** extra seconds each answer is held back (see the 'lag' event) */
   lag: number
   /** when the current lag started */

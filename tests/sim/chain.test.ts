@@ -24,8 +24,9 @@ describe('requests passing through several parts', () => {
     const w = run(shop(null), 100)
     expect(w.counters.served).toBeGreaterThan(10)
     const ms = liveStats(w).ms!
-    expect(ms).toBeGreaterThan(140) // 40 network + ~17 web + ~100 database
-    expect(ms).toBeLessThan(180)
+    // 40 network + 12 web + 12 database: reply time no longer depends on a part's size (WORK_S per hop)
+    expect(ms).toBeGreaterThan(58)
+    expect(ms).toBeLessThan(72)
   })
   it('a server that passes requests on does not look idle', () => {
     const w = run(shop(null), 300)
