@@ -25,8 +25,8 @@ function shop(replicaList: number | number[], o: { big?: boolean; writeShare?: n
     { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'], writeShare: o.writeShare ?? WRITES },
     { id: 'web', kind: 'server', col: 1, label: 'Web server', capacity: 6000, color: '#3b82f6', to: replicas ? ['lb'] : ['db'], writeTo: 'db' },
     ...(replicas ? [{ id: 'lb', kind: 'balancer' as const, col: 2, label: 'Read balancer', rule: 'least' as const, to: ids }] : []),
-    { id: 'db', kind: 'database', col: 3, label: o.big ? 'Big primary' : 'Primary DB', capacity: o.big ? PRIMARY.big : PRIMARY.normal, color: '#8b5cf6' },
-    ...ids.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: `${caps[i] > REPLICA_CAP ? 'Large replica' : 'Replica'} ${i + 1}`, capacity: caps[i], color: '#a78bfa' })),
+    { id: 'db', kind: 'database', col: 3, label: o.big ? 'Big primary' : 'Primary DB', capacity: o.big ? PRIMARY.big : PRIMARY.normal, color: '#8b5cf6', tag: { text: replicas ? '✎ every write' : '✎ every write and read' } },
+    ...ids.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: `${caps[i] > REPLICA_CAP ? 'Large replica' : 'Replica'} ${i + 1}`, capacity: caps[i], color: '#a78bfa', tag: { text: 'reads only' } })),
   ]
   return { colX: [70, 230, 430, 640], nodes }
 }

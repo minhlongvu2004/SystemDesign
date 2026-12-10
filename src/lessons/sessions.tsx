@@ -33,9 +33,12 @@ function shop(caps: number[], stores: number): Topology {
       : { id: 'lb', kind: 'balancer', col: 1, label: 'Load balancer', rule: 'key', sticky: true, shares: caps.map(c => c / total), to: ids },
     ...ids.map((id, i) => ({
       id, kind: 'server' as const, col: 2, label: `${caps[i] > CAP ? 'Medium server' : 'Server'} ${NAMES[i]}`, capacity: caps[i], color: SERVER_COLORS[i],
+      // without a store, each server holds its own shoppers' carts, and they die with it
+      tag: stores ? { text: 'keeps no carts' } : { text: `🛒 ${Math.round((caps[i] / total) * 100)}% of carts`, deadText: '🛒 its carts are gone' },
       ...(stores ? { to: storeIds } : {}),
     })),
-    ...storeIds.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: i ? 'Standby store' : 'Session store', capacity: STORE_CAP, color: '#8b5cf6' })),
+    ...storeIds.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: i ? 'Standby store' : 'Session store', capacity: STORE_CAP, color: '#8b5cf6',
+      tag: i ? { text: '🛒 a copy of every cart' } : { text: '🛒 every cart', deadText: stores >= 2 ? '🛒 the standby has them' : '🛒 every cart gone' } })),
   ]
   return { colX: [70, 225, 425, 640], nodes }
 }

@@ -7,7 +7,7 @@ import { hitRateNow } from '../sim/blocks/cache'
 import { ejected } from '../sim/blocks/balancer'
 import type { Mood } from './mood'
 import { drawAreas, RACK_STEP, serverCardWidth } from './drawAreas'
-import { breakerSwitch, heartbeats, noBackupTag, phone, receipts, retryPile } from './drawProps'
+import { breakerSwitch, hashRing, heartbeats, heldPile, holdsTag, noBackupTag, phone, receipts, replyChart, retryPile } from './drawProps'
 import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
 import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, QUEUE_CARD, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
 
@@ -45,7 +45,13 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
     else if (n.kind === 'queue') drawQueue(ctx, w, n)
     else drawServer(ctx, w, n, view.reducedMotion)
     if (n.noBackup) noBackupTag(ctx, w.pos[n.id].x + (n.kind === 'balancer' ? 0 : 10), w.pos[n.id].y - (n.kind === 'balancer' ? 52 : 40))
+    if (n.tag && (n.kind === 'server' || n.kind === 'database')) {
+      const s = w.nodes[n.id] as ServerState, p = w.pos[n.id]
+      const dead = !s.alive && n.tag.deadText != null
+      holdsTag(ctx, p.x - EDGE.server + serverCardWidth(ctx, s, n), p.y - 40, dead ? n.tag.deadText! : n.tag.text, dead)
+    }
   }
+  if (w.topology.replyChart) replyChart(ctx, w, 12, 312, 232, 80)
 
   for (const d of w.dots) {
     const t = Math.min(1, d.t)
@@ -186,10 +192,16 @@ function drawQueue(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
 function drawCache(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
   const p = w.pos[n.id], c = w.nodes[n.id] as CacheState
   const flash = w.now - c.lastHit < 0.12
-  roundRect(ctx, p.x - 46, p.y - 38, 92, 76, 16, CACHE.fill, flash ? CACHE.icon : CACHE.stroke, flash ? 1.8 : 1.2)
+  ctx.font = '600 13px Inter'
+  const half = Math.max(46, ctx.measureText(n.label).width / 2 + 10)
+  roundRect(ctx, p.x - half, p.y - 38, half * 2, 76, 16, CACHE.fill, flash ? CACHE.icon : CACHE.stroke, flash ? 1.8 : 1.2)
   cacheIcon(ctx, p.x, p.y - 12, CACHE.icon)
   text(ctx, n.label, p.x, p.y + 14, '600 13px Inter', CACHE.text)
   const now = c.cold ? hitRateNow(w, n.id) : c.hitRate
+  // a gauge of how much it answers right now: it drains when items go missing and fills back up as they're fetched again
+  roundRect(ctx, p.x - 32, p.y + 25, 64, 5, 2.5, '#cffafe')
+  roundRect(ctx, p.x - 32, p.y + 25, 64 * now, 5, 2.5, c.cold ? DROP_DOT : CACHE.icon)
+  if (n.ring) hashRing(ctx, p.x, p.y - 82, n.ring, c.hitRate > 0 ? Math.max(0, (c.hitRate - now) / c.hitRate) : 0)
   text(ctx, `${Math.round(now * 100)}% hits${c.cold ? ' · refilling' : ''}${n.replica && !c.cold ? ' · replica' : ''}`, p.x, p.y + 52, '11.5px Inter', c.cold ? DROP_DOT : CACHE.sub)
 }
 
@@ -243,6 +255,7 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
   }
   text(ctx, sub, tx, y + 17, '10.5px Inter', st.text, 'left')
   if (n.receipts) receipts(ctx, w, n.id, x + 6, y + 42, wd - 12)
+  if (s.alive && s.lagging.length) heldPile(ctx, x + wd + 12, y, s.lagging.length)
   if (hot && s.alive) {
     ctx.globalAlpha = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(w.now * 10)
     ctx.beginPath(); ctx.arc(x + wd - 2, y - 24, 9, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill()

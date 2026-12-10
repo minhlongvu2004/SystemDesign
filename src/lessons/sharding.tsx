@@ -38,7 +38,10 @@ function shop(n: number, key: Key = 'id', cap = SHARD_CAP): Topology {
       { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['web'] },
       web,
       ...(n > 1 ? [{ id: 'router', kind: 'balancer' as const, col: 2, label: 'Router', rule: 'key' as const, shares: shares(key, n), to: ids }] : []),
-      ...ids.map((id, i) => ({ id, kind: 'database' as const, col: 3, label: n > 1 ? `Shard ${i + 1}` : 'Orders DB', capacity: cap, color: '#8b5cf6' })),
+      ...ids.map((id, i) => ({
+        id, kind: 'database' as const, col: 3, label: n > 1 ? `Shard ${i + 1}` : 'Orders DB', capacity: cap, color: '#8b5cf6',
+        tag: { text: n > 1 ? `📦 ${Math.round(shares(key, n)[i] * 100)}% of orders` : '📦 every order' },
+      })),
     ],
   }
 }

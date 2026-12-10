@@ -4,6 +4,8 @@ import { face, line, roundRect, text } from './icons'
 import type { Mood } from './mood'
 import { MOODS } from './palette'
 import { RETRY_COLOR } from '../sim/ops'
+import { NET_MS } from '../sim/constants'
+import { p95Ms } from '../sim/world'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -130,4 +132,59 @@ function heart(ctx: Ctx, x: number, y: number, k: number): void {
 export function noBackupTag(ctx: Ctx, x: number, y: number): void {
   roundRect(ctx, x - 42, y - 9, 84, 18, 9, '#fff1f2', '#fda4af', 1)
   text(ctx, '⚠ no backup', x, y, '700 10.5px Inter', '#be123c')
+}
+
+/** A tag above a card's right edge: what the part holds. Red once the part has died. */
+export function holdsTag(ctx: Ctx, right: number, y: number, label: string, dead: boolean): void {
+  ctx.font = '700 10.5px Inter'
+  const tw = ctx.measureText(label).width + 16
+  roundRect(ctx, right - tw, y - 9, tw, 18, 9, dead ? '#fff1f2' : '#f5f3ff', dead ? '#fda4af' : '#ddd6fe', 1)
+  text(ctx, label, right - tw / 2, y, '700 10.5px Inter', dead ? '#be123c' : '#5b21b6')
+}
+
+/** Answers a slow server is holding back, piled beside its card: one grey dot each. */
+export function heldPile(ctx: Ctx, x: number, y: number, n: number): void {
+  const shown = Math.min(n, 24), perCol = 6
+  for (let i = 0; i < shown; i++) {
+    ctx.beginPath(); ctx.arc(x + Math.floor(i / perCol) * 7, y - 15 + (i % perCol) * 6, 2.6, 0, Math.PI * 2); ctx.fillStyle = '#94a3b8'; ctx.fill()
+  }
+  if (n) text(ctx, `⏳ ${n * 50} held`, x - 4, y + 26, '600 10.5px Inter', '#64748b', 'left')
+}
+
+const BIN_MS = 50, BINS = 12
+
+/** Reply times of the last second (the stats window) as bars (50 ms each, the last one is "600+"), with a line where the slowest 5% start. */
+export function replyChart(ctx: Ctx, w: World, x: number, y: number, wd: number, ht: number): void {
+  const ms = w.events.flatMap(e => (e.type === 'serve' ? [e.wait * 1000 + NET_MS] : []))
+  roundRect(ctx, x, y, wd, ht, 10, '#ffffff', '#e2e8f0', 1)
+  text(ctx, 'REPLY TIMES', x + 10, y + 12, '700 9.5px Inter', '#64748b', 'left')
+  const bins = Array<number>(BINS).fill(0)
+  for (const m of ms) bins[Math.min(BINS - 1, Math.floor(m / BIN_MS))]++
+  const top = Math.max(1, ...bins), bx = x + 10, bw = (wd - 20) / BINS, base = y + ht - 18
+  bins.forEach((c, i) => {
+    const h = (c / top) * (ht - 42)
+    if (c) roundRect(ctx, bx + i * bw + 1, base - h, bw - 2, h, 2, i * BIN_MS >= 300 ? '#f59e0b' : '#94a3b8')
+  })
+  text(ctx, '0', bx, base + 9, '9.5px Inter', '#94a3b8', 'left')
+  text(ctx, '600+ ms', bx + wd - 20, base + 9, '9.5px Inter', '#94a3b8', 'right')
+  const p95 = p95Ms(ms.map(m => (m - NET_MS) / 1000))
+  if (p95 == null) return
+  const px = bx + Math.min(BINS, p95 / BIN_MS) * bw
+  ctx.setLineDash([3, 3])
+  line(ctx, '#dc2626', 1.4, () => { ctx.moveTo(px, y + 22); ctx.lineTo(px, base) })
+  ctx.setLineDash([])
+  text(ctx, `slowest 5%: ${Math.round(p95)} ms+`, x + wd - 10, y + 12, '700 9.5px Inter', '#dc2626', 'right')
+}
+
+/** A hash ring above a cache: each node owns the arc before it. Keys that moved (being fetched again) light up red. */
+export function hashRing(ctx: Ctx, cx: number, cy: number, nodes: number, moved: number): void {
+  const r = 30
+  line(ctx, '#a5f3fc', 6, () => { ctx.arc(cx, cy, r, 0, Math.PI * 2) })
+  if (moved > 0.005) line(ctx, '#f87171', 6, () => { ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + moved * Math.PI * 2) })
+  for (let k = 0; k < nodes; k++) {
+    const a = -Math.PI / 2 + (k / nodes) * Math.PI * 2 + 0.4
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 5, 0, Math.PI * 2)
+    ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#0e7490'; ctx.stroke()
+  }
+  text(ctx, moved > 0.005 ? `${Math.round(moved * 100)}% of keys moved` : `hash ring · ${nodes} nodes`, cx, cy - r - 14, '700 10.5px Inter', moved > 0.005 ? '#dc2626' : '#0e7490')
 }

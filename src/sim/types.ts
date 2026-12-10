@@ -89,6 +89,10 @@ export interface NodeSpec {
   heartbeat?: boolean
   /** Drawing only. Tagged "no backup": nothing takes over if it dies. */
   noBackup?: boolean
+  /** Drawing only. A small tag above the card saying what this part holds (e.g. its share of carts); `deadText` once it has died. */
+  tag?: { text: string; deadText?: string }
+  /** Drawing only. Caches: drawn with a hash ring of this many nodes; keys that moved light up while they refill. */
+  ring?: number
 }
 
 /** A coloured backdrop on the canvas (a zone, a region), drawn behind the parts. Drawing only: the simulation ignores it. */
@@ -117,6 +121,8 @@ export interface Topology {
   nodes: NodeSpec[]
   /** coloured backdrops: zones and regions */
   areas?: Area[]
+  /** Drawing only: a live chart of reply times in the corner, marking where the slowest 5% start */
+  replyChart?: boolean
 }
 
 export interface Vec {

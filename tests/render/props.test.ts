@@ -69,4 +69,37 @@ describe('lesson props', () => {
     }
     expect(labelX(three) - labelX(one)).toBe(44)
   })
+  it('a part is tagged with what it holds, and the tag changes once it has died', () => {
+    const t: Topology = { colX: [80, 400], nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['s'] }, srv('s', { tag: { text: '🛒 33% of carts', deadText: '🛒 its carts are gone' } })] }
+    expect(draw(run(t, 300, 10))).toContain('🛒 33% of carts')
+    expect(draw(run(t, 300, 10, w => killNode(w, 's')))).toContain('🛒 its carts are gone')
+  })
+  it('a slow server shows the answers it is holding back', () => {
+    const t: Topology = { colX: [80, 400], nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['s'] }, srv('s')] }
+    const w = createWorld(t, 1, [{ at: 0, kind: 'lag', node: 's', s: 0.4 }])
+    setTraffic(w, 500)
+    for (let i = 0; i < 40; i++) stepWorld(w)
+    expect(draw(w).some(s => /^⏳ \d+ held$/.test(s))).toBe(true)
+  })
+  it('a topology with a reply chart draws where the slowest 5% start', () => {
+    const t: Topology = { colX: [80, 400], nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['s'] }, srv('s')], replyChart: true }
+    const text = draw(run(t, 500, 90))
+    expect(text).toContain('REPLY TIMES')
+    expect(text.some(s => /^slowest 5%: \d+ ms\+$/.test(s))).toBe(true)
+  })
+  it('a cache with a ring shows the share of keys that moved while it refills', () => {
+    const t: Topology = {
+      colX: [80, 300, 600],
+      nodes: [
+        { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: ['c'] },
+        { id: 'c', kind: 'cache', col: 1, label: 'Cache', hitRate: 0.8, ring: 4, to: ['db'] },
+        { id: 'db', kind: 'database', col: 2, label: 'DB', capacity: 3000, color: '#8b5cf6' },
+      ],
+    }
+    expect(draw(run(t, 300, 10))).toContain('hash ring · 4 nodes')
+    const w = createWorld(t, 1, [{ at: 0.1, kind: 'flush', node: 'c', share: 0.4, holdS: 5, refillS: 5, dup: 0 }])
+    setTraffic(w, 300)
+    for (let i = 0; i < 30; i++) stepWorld(w)
+    expect(draw(w)).toContain('50% of keys moved')
+  })
 })
