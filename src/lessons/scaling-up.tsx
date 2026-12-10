@@ -5,10 +5,10 @@ import type { Design, Lesson, PartDef } from './types'
 
 const BUDGET = 1300
 const SIZES = {
-  small: { name: 'Small', capacity: 1000, price: 100 },
-  medium: { name: 'Medium', capacity: 2000, price: 200 },
-  big: { name: 'Big', capacity: 3000, price: 300 },
-  huge: { name: 'Huge', capacity: 8000, price: 1200 },
+  small: { name: 'Small', capacity: 1000, price: 100, racks: 1 },
+  medium: { name: 'Medium', capacity: 2000, price: 200, racks: 2 },
+  big: { name: 'Big', capacity: 3000, price: 300, racks: 3 },
+  huge: { name: 'Huge', capacity: 8000, price: 1200, racks: 5 },
 } as const
 type Size = keyof typeof SIZES
 const ORDER = Object.keys(SIZES) as Size[]
@@ -24,10 +24,10 @@ const parts: PartDef[] = [
 /** Smalls first, then bigs, then huge; named A, B, C. Only Server A gets traffic: there's no load balancer yet. */
 function picks(d: Design): ServerPick[] {
   const list = ORDER.flatMap(s => Array.from({ length: Number(d[s]) || 0 }, () => s))
-  return list.map((s, i) => ({ label: `${s === 'small' ? 'Server' : SIZES[s].name + ' server'} ${NAMES[i]}`, capacity: SIZES[s].capacity }))
+  return list.map((s, i) => ({ label: `${s === 'small' ? 'Server' : SIZES[s].name + ' server'} ${NAMES[i]}`, capacity: SIZES[s].capacity, racks: SIZES[s].racks }))
 }
 const topology = (d: Design) => directTopology(picks(d))
-const one = (s: Size, label = `${SIZES[s].name} server A`) => directTopology([{ label, capacity: SIZES[s].capacity }])
+const one = (s: Size, label = `${SIZES[s].name} server A`) => directTopology([{ label, capacity: SIZES[s].capacity, racks: SIZES[s].racks }])
 
 const hidden: TrafficCase[] = [
   { name: 'Normal day', desc: '1,200 req/s', need: 1200, at: t => Math.min(1200, 1200 * t), dur: 5, from: 1.5 },

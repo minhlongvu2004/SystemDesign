@@ -27,7 +27,7 @@ function shop(policy: Policy, cap = CAP): Topology {
   return {
     colX: [120, 460],
     nodes: [
-      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers’ app', to: ['srv'], retry: POLICIES[policy].retry, timeoutS: TIMEOUT_S },
+      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers’ app', app: true, to: ['srv'], retry: POLICIES[policy].retry, timeoutS: TIMEOUT_S },
       { id: 'srv', kind: 'server', col: 1, label: 'Checkout server', capacity: cap, color: '#3b82f6' },
     ],
   }

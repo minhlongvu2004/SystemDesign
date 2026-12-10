@@ -1,14 +1,17 @@
 import { EDGE } from '../sim/layout'
-import type { Area, ServerState, World } from '../sim/types'
+import type { Area, NodeSpec, ServerState, World } from '../sim/types'
 import { line, roundRect, text } from './icons'
 import { AREA } from './palette'
 
 interface Box { x0: number; y0: number; x1: number; y1: number }
 
-/** A server card is wider for a big server and for a long label. */
-export function serverCardWidth(ctx: CanvasRenderingContext2D, s: ServerState, label: string): number {
+/** Extra card width for each rack after the first (see NodeSpec.racks). */
+export const RACK_STEP = 22
+
+/** A server card is wider for a big server, for a long label, and for each extra rack. */
+export function serverCardWidth(ctx: CanvasRenderingContext2D, s: ServerState, spec: NodeSpec): number {
   ctx.font = '600 12.5px Inter'
-  return Math.max(s.capacity >= 2000 ? 150 : 132, Math.ceil(ctx.measureText(label).width) + 66)
+  return Math.max(s.capacity >= 2000 ? 150 : 132, Math.ceil(ctx.measureText(spec.label).width) + 66) + ((spec.racks ?? 1) - 1) * RACK_STEP
 }
 
 /** Where a part's card sits on the canvas. */
@@ -18,7 +21,7 @@ function cardBox(ctx: CanvasRenderingContext2D, w: World, id: string): Box | nul
   const k = spec.kind
   if (k === 'server' || k === 'database') {
     const x0 = p.x - EDGE.server
-    return { x0, y0: p.y - 26, x1: x0 + serverCardWidth(ctx, w.nodes[id] as ServerState, spec.label), y1: p.y + 34 }
+    return { x0, y0: p.y - 26, x1: x0 + serverCardWidth(ctx, w.nodes[id] as ServerState, spec), y1: p.y + 34 }
   }
   const half = { shoppers: 54, balancer: 48, cache: 46, bots: 54, limiter: 52, queue: 56 }[k]
   const [up, down] = k === 'shoppers' ? [52, 92] : k === 'bots' || k === 'queue' ? [44, 44] : [38, 58]

@@ -79,6 +79,16 @@ export interface NodeSpec {
   netMs?: number
   /** Fixed vertical position on the canvas (otherwise spread down the column). */
   y?: number
+  /** Drawing only. Servers: drawn as this many racks side by side (a bigger machine). */
+  racks?: number
+  /** Drawing only. Servers: a receipt slip under the card lists what it charged; a charge done twice prints in red. */
+  receipts?: boolean
+  /** Drawing only. Shoppers: drawn as a phone (requests come from an app). */
+  app?: boolean
+  /** Drawing only. A part whose `to` holds a main and a standby: a heartbeat line joins the two. */
+  heartbeat?: boolean
+  /** Drawing only. Tagged "no backup": nothing takes over if it dies. */
+  noBackup?: boolean
 }
 
 /** A coloured backdrop on the canvas (a zone, a region), drawn behind the parts. Drawing only: the simulation ignores it. */

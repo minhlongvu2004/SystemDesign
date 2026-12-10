@@ -6,7 +6,8 @@ import { nextHop, poolUsed } from '../sim/ops'
 import { hitRateNow } from '../sim/blocks/cache'
 import { ejected } from '../sim/blocks/balancer'
 import type { Mood } from './mood'
-import { drawAreas, serverCardWidth } from './drawAreas'
+import { drawAreas, RACK_STEP, serverCardWidth } from './drawAreas'
+import { breakerSwitch, heartbeats, noBackupTag, phone, receipts, retryPile } from './drawProps'
 import { balancerIcon, botIcon, cacheIcon, databaseIcon, face, limiterIcon, line, rackIcon, roundRect, text } from './icons'
 import { BALANCER, BANNER_TEXT, BOT, CACHE, LIMITER, QUEUE_CARD, CANVAS_BG, DROP_DOT, FAINT_TEXT, GRID_DOT, HEADING_TEXT, LINK, LINK_BAD, MOODS, QUEUE, SERVER_STATE } from './palette'
 
@@ -32,6 +33,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
   const servers = nodes.filter(n => n.kind === 'server')
   const routed = new Set(nodes.flatMap(n => [...(n.to ?? []), ...(n.writeTo ? [n.writeTo] : [])]))
   drawLinks(ctx, w, nodes, routed)
+  heartbeats(ctx, w, view.reducedMotion)
   if (!servers.length) text(ctx, 'Add a server to get started', 620, H / 2, '13px Inter', FAINT_TEXT)
 
   for (const n of nodes) {
@@ -42,6 +44,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
     else if (n.kind === 'limiter') drawLimiter(ctx, w, n)
     else if (n.kind === 'queue') drawQueue(ctx, w, n)
     else drawServer(ctx, w, n, view.reducedMotion)
+    if (n.noBackup) noBackupTag(ctx, w.pos[n.id].x + (n.kind === 'balancer' ? 0 : 10), w.pos[n.id].y - (n.kind === 'balancer' ? 52 : 40))
   }
 
   for (const d of w.dots) {
@@ -60,7 +63,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, w: World, view: DrawVie
     ctx.globalAlpha = 1
   }
   const shop = w.topology.nodes.find(n => n.kind === 'shoppers')
-  if (shop?.retry && w.retries.length) text(ctx, `↻ ${w.retries.length} retrying`, w.pos[shop.id].x, w.pos[shop.id].y - 66, '600 11px Inter', RETRY_COLOR)
+  if (shop?.retry) retryPile(ctx, w, w.pos[shop.id].x, w.pos[shop.id].y - (shop.app ? 66 : 56))
   text(ctx, '1 dot ≈ 50 req/s', 12, H - 12, '500 10.5px "JetBrains Mono"', FAINT_TEXT, 'left')
 }
 
@@ -104,7 +107,8 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
     const a = w.pos[n.id], b = w.pos[n.writeTo]
     const x0 = a.x + EDGE[n.kind] - 4, x1 = b.x - EDGE[w.specs[n.writeTo].kind]
     line(ctx, LINK, 2, () => { ctx.moveTo(x0, a.y); ctx.bezierCurveTo(x0 + 90, a.y, x1 - 90, b.y, x1, b.y) })
-    text(ctx, 'writes', (x0 + x1) / 2, (a.y + b.y) / 2 - 10, '600 11px Inter', FAINT_TEXT)
+    if (n.breaker) breakerSwitch(ctx, (x0 + x1) / 2, (a.y + b.y) / 2, (w.nodes[n.id] as ServerState).guard)
+    else text(ctx, 'writes', (x0 + x1) / 2, (a.y + b.y) / 2 - 10, '600 11px Inter', FAINT_TEXT)
   }
   // an async copy trails the main database: a dashed link that isn't a request path
   for (const n of nodes) {
@@ -129,6 +133,7 @@ function drawLinks(ctx: CanvasRenderingContext2D, w: World, nodes: NodeSpec[], r
 function drawShoppers(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, view: DrawView): void {
   const p = w.pos[n.id], M = MOODS[view.mood]
   const shake = view.mood === 2 && !view.reducedMotion ? Math.sin(w.now * 38) * 1.3 : 0
+  if (n.app) return phone(ctx, w, n, view.mood, shake, fmt(w.traffic) + ' req/s')
   roundRect(ctx, p.x - 54, p.y - 52, 108, 104, 18, M.fill, M.stroke, 1.4)
   face(ctx, p.x + shake, p.y - 12, view.mood, M.c)
   text(ctx, fmt(w.traffic) + ' req/s', p.x, p.y + 32, '600 11px "JetBrains Mono"', M.text)
@@ -190,7 +195,8 @@ function drawCache(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec): void {
 
 function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reducedMotion: boolean): void {
   const s = w.nodes[n.id] as ServerState, p = w.pos[n.id]
-  const x = p.x - EDGE.server, y = p.y, wd = serverCardWidth(ctx, s, n.label)
+  const x = p.x - EDGE.server, y = p.y, wd = serverCardWidth(ctx, s, n)
+  const racks = n.racks ?? 1, tx = x + 40 + (racks - 1) * RACK_STEP
   const hot = w.now - s.lastDrop < 0.6
   const idle = w.now - s.lastServe > 1 && !s.queue.length && !s.busy
   let st: (typeof SERVER_STATE)[keyof typeof SERVER_STATE] = SERVER_STATE.healthy
@@ -210,15 +216,33 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
     else if (s.guard.state === 'half') sub = '⚡ breaker testing…'
   }
 
-  roundRect(ctx, x, y - 26, wd, 52, 12, st.fill, st.stroke, 1.2)
-  if (n.kind === 'database') databaseIcon(ctx, x + 12, y, st.icon)
-  else rackIcon(ctx, x + 12, y, st.icon)
+  // a spare that's switched off is only an outline; one starting up fills in as it boots
+  const spare = s.alive && s.bootAt == null, booting = s.alive && s.bootAt != null && s.bootAt > w.now
+  if (spare) ctx.setLineDash([5, 4])
+  roundRect(ctx, x, y - 26, wd, 52, 12, spare ? 'rgba(255,255,255,0.7)' : st.fill, spare ? '#cbd5e1' : st.stroke, 1.2)
+  ctx.setLineDash([])
+  if (spare) ctx.globalAlpha = 0.45
+  for (let k = 0; k < racks; k++) {
+    if (n.kind === 'database') databaseIcon(ctx, x + 12 + k * RACK_STEP, y, st.icon)
+    else rackIcon(ctx, x + 12 + k * RACK_STEP, y, st.icon)
+  }
   ctx.fillStyle = s.alive ? (n.color ?? '#3b82f6') : '#cbd5e1'
-  ctx.beginPath(); ctx.arc(x + 44, y - 8, 3.5, 0, Math.PI * 2); ctx.fill()
-  text(ctx, n.label, x + 52, y - 8, '600 12.5px Inter', st.text, 'left')
-  roundRect(ctx, x + 40, y + 3, wd - 54, 5, 2.5, st.track)
-  if (s.alive) roundRect(ctx, x + 40, y + 3, (wd - 54) * Math.min(1, poolFrac ?? s.util), 5, 2.5, st.bar)
-  text(ctx, sub, x + 40, y + 17, '10.5px Inter', st.text, 'left')
+  ctx.beginPath(); ctx.arc(tx + 4, y - 8, 3.5, 0, Math.PI * 2); ctx.fill()
+  text(ctx, n.label, tx + 12, y - 8, '600 12.5px Inter', st.text, 'left')
+  ctx.globalAlpha = 1
+  const barW = wd - (tx - x) - 14
+  if (poolFrac != null) {
+    // a pool is a row of worker slots: each one holds a request until the part further down answers
+    const seats = 12, gap = 2, sw = (barW - gap * (seats - 1)) / seats, taken = Math.round(poolFrac * seats)
+    for (let k = 0; k < seats; k++) roundRect(ctx, tx + k * (sw + gap), y + 2, sw, 7, 1.5, s.alive && k < taken ? st.bar : st.track)
+  } else {
+    roundRect(ctx, tx, y + 3, barW, 5, 2.5, st.track)
+    const bootS = booting ? bootSeconds(w, n.id) : 0
+    const fill = booting ? 1 - (s.bootAt! - w.now) / bootS : s.util
+    if (s.alive && !spare) roundRect(ctx, tx, y + 3, barW * Math.max(0, Math.min(1, fill)), 5, 2.5, booting ? '#94a3b8' : st.bar)
+  }
+  text(ctx, sub, tx, y + 17, '10.5px Inter', st.text, 'left')
+  if (n.receipts) receipts(ctx, w, n.id, x + 6, y + 42, wd - 12)
   if (hot && s.alive) {
     ctx.globalAlpha = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(w.now * 10)
     ctx.beginPath(); ctx.arc(x + wd - 2, y - 24, 9, 0, Math.PI * 2); ctx.fillStyle = '#ef4444'; ctx.fill()
@@ -231,4 +255,10 @@ function drawServer(ctx: CanvasRenderingContext2D, w: World, n: NodeSpec, reduce
     ctx.fillStyle = k < q ? (q > s.qmax * 0.7 ? QUEUE.high : q > s.qmax * 0.35 ? QUEUE.mid : QUEUE.low) : QUEUE.empty
     ctx.fillRect(x + k * slot + 1, y + 30, slot - 2, 3)
   }
+}
+
+/** How long a spare server takes to start: its autoscaling balancer's bootS. */
+function bootSeconds(w: World, id: string): number {
+  const lb = w.topology.nodes.find(n => n.autoscale && n.to?.includes(id))
+  return lb?.autoscale?.bootS ?? 1
 }

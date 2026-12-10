@@ -31,9 +31,9 @@ function shop(o: Shape = {}): Topology {
   return {
     colX: [90, 330, 600],
     nodes: [
-      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers’ app', to: ['web'], retry: POLICIES[policy].retry, timeoutS: WAITS[o.wait ?? 'short'].s, writeShare: 1 },
+      { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers’ app', app: true, to: ['web'], retry: POLICIES[policy].retry, timeoutS: WAITS[o.wait ?? 'short'].s, writeShare: 1 },
       { id: 'web', kind: 'server', col: 1, label: 'Checkout server', capacity: 5000, color: '#3b82f6', to: ['pay'] },
-      { id: 'pay', kind: 'server', col: 2, label: o.keys ? 'Payments · keys' : 'Payments', capacity: 3000, color: '#8b5cf6', dedupe: o.keys },
+      { id: 'pay', kind: 'server', col: 2, label: o.keys ? 'Payments · keys' : 'Payments', capacity: 3000, color: '#8b5cf6', dedupe: o.keys, receipts: true },
     ],
   }
 }

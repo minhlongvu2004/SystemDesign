@@ -23,11 +23,11 @@ function shop(servers: number | number[], standbyLb: boolean, standbyDb: boolean
   const ids = caps.map((_, i) => `s${i}`)
   const dbs = standbyDb ? ['db', 'db2'] : ['db']
   const nodes: NodeSpec[] = [
-    { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: standbyLb ? ['lb', 'lb2'] : ['lb'] },
-    { id: 'lb', kind: 'balancer', col: 1, label: 'Load balancer', rule: 'rr', to: ids, y: standbyLb ? 135 : undefined },
+    { id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: standbyLb ? ['lb', 'lb2'] : ['lb'], heartbeat: standbyLb },
+    { id: 'lb', kind: 'balancer', col: 1, label: 'Load balancer', rule: 'rr', to: ids, y: standbyLb ? 135 : undefined, noBackup: !standbyLb },
     ...(standbyLb ? [{ id: 'lb2', kind: 'balancer' as const, col: 1, label: 'Standby balancer', rule: 'rr' as const, to: ids, y: 290 }] : []),
-    ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 2, label: `${caps[i] > CAP ? 'Medium server' : 'Server'} ${NAMES[i]}`, capacity: caps[i], color: SERVER_COLORS[i], to: dbs })),
-    { id: 'db', kind: 'database', col: 3, label: 'Database', capacity: 6000, color: '#8b5cf6' },
+    ...ids.map((id, i) => ({ id, kind: 'server' as const, col: 2, label: `${caps[i] > CAP ? 'Medium server' : 'Server'} ${NAMES[i]}`, capacity: caps[i], color: SERVER_COLORS[i], to: dbs, heartbeat: standbyDb })),
+    { id: 'db', kind: 'database', col: 3, label: 'Database', capacity: 6000, color: '#8b5cf6', noBackup: !standbyDb },
     ...(standbyDb ? [{ id: 'db2', kind: 'database' as const, col: 3, label: 'Standby DB', capacity: 6000, color: '#8b5cf6' }] : []),
   ]
   return { colX: [70, 225, 425, 640], nodes }

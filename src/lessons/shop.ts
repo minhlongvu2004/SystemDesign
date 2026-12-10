@@ -15,6 +15,8 @@ export const steadyExamples = (levels: number[]): TrafficCase[] =>
 export interface ServerPick {
   label: string
   capacity: number
+  /** drawn as this many racks (a bigger machine) */
+  racks?: number
 }
 
 /**
@@ -22,7 +24,7 @@ export interface ServerPick {
  * Servers are named in the order given.
  */
 export function directTopology(servers: ServerPick[], colX = [170, 520]): Topology {
-  const specs: NodeSpec[] = servers.map((s, i) => ({ id: `s${i}`, kind: 'server', col: 1, label: s.label, capacity: s.capacity, color: SERVER_COLORS[i] }))
+  const specs: NodeSpec[] = servers.map((s, i) => ({ id: `s${i}`, kind: 'server', col: 1, label: s.label, capacity: s.capacity, color: SERVER_COLORS[i], ...(s.racks ? { racks: s.racks } : {}) }))
   return {
     colX,
     nodes: [{ id: 'shop', kind: 'shoppers', col: 0, label: 'Shoppers', to: specs.length ? [specs[0].id] : [] }, ...specs],
