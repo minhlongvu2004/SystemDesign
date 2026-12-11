@@ -41,8 +41,8 @@ export const scalingUp: Lesson = {
   section: 'scaling-basics',
   order: 2,
   kicker: 'LESSON 02 // SCALING BASICS',
-  title: 'One Server Isn’t Enough',
-  lede: 'Bigger machine or more machines? Find out where one server stops working.',
+  title: 'Outgrowing Your Server',
+  lede: 'Your small server is full. A bigger one fixes that; adding a second one doesn’t, yet.',
   command: './learn scaling_up',
   times: ['~1 min', '~3 min', '~3 min', '~2 min', '~3 min', '~2 min'],
   difficulty: 1,
@@ -137,7 +137,7 @@ export const scalingUp: Lesson = {
       text: (
         <>
           <b>Scaling up</b> is simple but gets expensive, has a ceiling, and leaves one point of failure. <b>Scaling out</b> needs a way to share
-          traffic between machines; that’s the next lesson. For now, your budget only stretches to scaling up.
+          traffic between machines; that’s the next lesson. Until you have that, one bigger server is the only fix.
         </>
       ),
       topology: one('big'),

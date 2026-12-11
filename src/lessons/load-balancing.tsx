@@ -82,7 +82,7 @@ export const loadBalancing: Lesson = {
     text: (
       <>
         <p>
-          Your shop now runs on <b>three servers</b>, like you set up last lesson. Each one handles about <b>1,000 requests per second</b>. Each
+          Your shop keeps growing, and one bigger machine only gets you so far. So now you try <b>three small servers</b>. Each one handles about <b>1,000 requests per second</b>. Each
           dot is a batch of shoppers’ requests. <b>Watch the shopper’s face</b>: it gets unhappy when the site slows down, and angry when requests
           fail.
         </p>

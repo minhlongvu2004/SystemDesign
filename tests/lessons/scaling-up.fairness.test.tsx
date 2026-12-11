@@ -12,7 +12,7 @@ const hintFor = (x: Record<string, number>) => {
   return renderToStaticMarkup(<>{L.submit.hint(x, r.failedAt!, r.results[r.failedAt!])}</>)
 }
 
-describe('lesson 2: one server isn’t enough', () => {
+describe('lesson 2: outgrowing your server', () => {
   it('has a complete lesson shape', () => checkLessonShape(L))
   it('lets several designs pass, and one big server is the cheapest', () => {
     checkOneCheapest(L, { minPassing: 4, minGap: 100 })
