@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Lesson } from '../lessons/types'
 import type { Section } from '../lessons'
 import type { Progress } from '../progress/store'
+import { notesHash } from './route'
 import { mapHref, openHref, sectionDone, sectionWaypoints, stateText } from '../trail/model'
 import { Badge, LockIcon, ProgressBar } from '../ui/ui'
 import { hue } from '../ui/hue'
@@ -14,10 +15,12 @@ interface Props {
   openSection: string | null
   /** the lesson page being shown, if any */
   activeLesson?: string
+  /** the section whose notes page is being shown, if any */
+  activeNotes?: string
   onSectionClick(id: string): void
 }
 
-export function Sidebar({ sections, lessons, progress, openSection, activeLesson, onSectionClick }: Props) {
+export function Sidebar({ sections, lessons, progress, openSection, activeLesson, activeNotes, onSectionClick }: Props) {
   const done = lessons.filter(l => progress.lessons[l.id]?.accepted).length
   return (
     <>
@@ -70,6 +73,13 @@ export function Sidebar({ sections, lessons, progress, openSection, activeLesson
                       )}
                     </li>
                   ))}
+                  <li>
+                    {activeNotes === s.id ? (
+                      <span className="les notes-link active" aria-current="page"><span aria-hidden="true">📝</span><span className="nm">Notes</span></span>
+                    ) : (
+                      <a className="les notes-link" href={notesHash(s.id)}><span aria-hidden="true">📝</span><span className="nm">Notes</span></a>
+                    )}
+                  </li>
                 </ul>
               )}
             </div>

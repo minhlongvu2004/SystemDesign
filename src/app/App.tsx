@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppShell } from './AppShell'
 import { Sidebar } from './Sidebar'
+import { NotesPage } from './NotesPage'
 import { lessonHash, mapHash, parseHash } from './route'
 import { HomePage } from '../home/HomePage'
 import { LessonPage } from '../lesson/LessonPage'
@@ -30,7 +31,7 @@ export default function App() {
 
   const route = parseHash(hash, LESSONS, prog.progress)
   const lesson = route.page === 'lesson' ? LESSONS.find(l => l.id === route.id) : undefined
-  const viewSection = lesson ? lesson.section : route.page === 'map' ? route.section : homeSection(SECTIONS, LESSONS, prog.progress)
+  const viewSection = lesson ? lesson.section : route.page === 'map' || route.page === 'notes' ? route.section : homeSection(SECTIONS, LESSONS, prog.progress)
   const openSection = folded === viewSection ? null : viewSection
 
   const onSectionClick = (id: string) => {
@@ -39,7 +40,7 @@ export default function App() {
   }
 
   const sidebar = (
-    <Sidebar sections={SECTIONS} lessons={LESSONS} progress={prog.progress} openSection={openSection} activeLesson={lesson?.id} onSectionClick={onSectionClick} />
+    <Sidebar sections={SECTIONS} lessons={LESSONS} progress={prog.progress} openSection={openSection} activeLesson={lesson?.id} activeNotes={route.page === 'notes' ? route.section : undefined} onSectionClick={onSectionClick} />
   )
 
   if (route.page === 'lesson' && lesson) {
@@ -57,6 +58,14 @@ export default function App() {
           onQuizScore={s => prog.quizScore(lesson.id, s)}
           trail={{ sectionTitle: SECTIONS[sectionIndex]?.title ?? '', sectionIndex: Math.max(0, sectionIndex), waypoints: sectionWaypoints(lesson.section, LESSONS, prog.progress) }}
         />
+      </AppShell>
+    )
+  }
+  const notesSection = route.page === 'notes' ? SECTIONS.find(s => s.id === route.section) : undefined
+  if (notesSection) {
+    return (
+      <AppShell sidebar={sidebar} drawerBelow={1024} navKey={hash}>
+        <NotesPage key={notesSection.id} section={notesSection} sections={SECTIONS} />
       </AppShell>
     )
   }

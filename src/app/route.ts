@@ -5,6 +5,7 @@ export type Route =
   | { page: 'home'; note?: string }
   | { page: 'map'; section: string; lesson?: string }
   | { page: 'lesson'; id: string; stage: number }
+  | { page: 'notes'; section: string }
 
 const MISSING = 'That lesson doesn’t exist yet.'
 
@@ -25,6 +26,12 @@ export function parseHash(hash: string, lessons: Lesson[], p: Progress): Route {
     // a locked lesson may be selected: the map shows its briefing as a preview
     return lesson && lessons.some(l => l.id === lesson && l.section === section) ? { page: 'map', section, lesson } : { page: 'map', section }
   }
+  const notes = hash.match(/^#\/notes\/([^/]+)\/?$/)
+  if (notes) {
+    const section = decode(notes[1])
+    if (!section || !lessons.some(l => l.section === section)) return { page: 'home', note: 'That part of the map doesn’t exist yet.' }
+    return { page: 'notes', section }
+  }
   const m = hash.match(/^#\/lesson\/([^/]+)(?:\/([^/]*))?\/?$/)
   if (!m) return { page: 'home' }
   const id = decode(m[1])
@@ -37,6 +44,10 @@ export function parseHash(hash: string, lessons: Lesson[], p: Progress): Route {
 
 export function lessonHash(id: string, stage: number): string {
   return `#/lesson/${encodeURIComponent(id)}/${stage}`
+}
+
+export function notesHash(section: string): string {
+  return `#/notes/${encodeURIComponent(section)}`
 }
 
 export function mapHash(section: string, lesson?: string): string {
