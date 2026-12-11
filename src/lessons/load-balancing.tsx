@@ -82,9 +82,8 @@ export const loadBalancing: Lesson = {
     text: (
       <>
         <p>
-          Your shop keeps growing, and one bigger machine only gets you so far. So now you try <b>three small servers</b>. Each one handles about <b>1,000 requests per second</b>. Each
-          dot is a batch of shoppers’ requests. <b>Watch the shopper’s face</b>: it gets unhappy when the site slows down, and angry when requests
-          fail.
+          Last lesson you scaled up: your shop runs on <b>one big server</b>, good for about <b>3,000 requests per second</b>. Each dot is a batch
+          of shoppers’ requests. <b>Watch the shopper’s face</b>: it gets unhappy when the site slows down, and angry when requests fail.
         </p>
         <p>
           Then a video about your shop goes viral. <b>Drag the traffic up</b> and see what happens.
@@ -93,25 +92,25 @@ export const loadBalancing: Lesson = {
     ),
     brokenText: (
       <>
-        💥 <b>Server A can’t keep up</b>, while B and C sit idle. Requests pile up in A’s queue (the bar under the server), then get <b>dropped</b>.
-        Real shoppers see errors.
+        💥 <b>Your big server can’t keep up.</b> The only bigger machine costs <b>$1,200</b>, four times the price. And it’s still one machine:
+        when it breaks, the whole shop goes down.
         <br />
         <br />
-        Why aren’t B and C helping?
+        What if you used more machines instead?
       </>
     ),
-    topology: smalls(3, false),
+    topology: topology({ small: 0, medium: 0, big: 1, lb: false, rule: 'rr' }),
     slider: { min: 100, max: 5000, step: 100, start: 400 },
     breakAt: { failPct: 0.08, forSeconds: 1 },
   },
 
   learn: [
     {
-      title: 'Why B and C sit idle',
+      title: 'Scale out: three small servers',
       text: (
         <>
-          Shoppers only know <b>one address</b>, your shop’s main one, and it points at Server A. B and C are ready to work, but no request ever
-          reaches them.
+          So you <b>scale out</b>: three small servers for the same $300 as your big one. But <b>B and C sit idle</b>. Shoppers only know <b>one
+          address</b>, and it points at Server A.
         </>
       ),
       topology: smalls(3, false),

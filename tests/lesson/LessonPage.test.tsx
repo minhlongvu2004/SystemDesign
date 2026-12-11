@@ -14,7 +14,7 @@ describe('LessonPage', () => {
   it('opens Learn from its tab', async () => {
     render(<LessonPage lesson={loadBalancing} />)
     await userEvent.click(screen.getByRole('tab', { name: /Learn/ }))
-    expect(screen.getByRole('heading', { name: 'Why B and C sit idle' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Scale out: three small servers' })).toBeInTheDocument()
   })
 
   it('steps through Learn to the recap, with a crash replay on the health-check step', async () => {
