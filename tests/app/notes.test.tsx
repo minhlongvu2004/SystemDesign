@@ -5,7 +5,7 @@ import App from '../../src/app/App'
 import { SECTIONS } from '../../src/lessons'
 import { STORAGE_KEY } from '../../src/progress/store'
 import { NOTES_KEY, allNotes, loadNote, saveNote } from '../../src/progress/notes'
-import { TOKEN_KEY, syncNotes } from '../../src/progress/sync'
+import { syncNotes } from '../../src/progress/sync'
 
 const sidebar = () => screen.getByRole('complementary', { name: 'Lessons' })
 const box = () => screen.getByRole('textbox', { name: /notes/i })
@@ -46,19 +46,17 @@ describe('section notes', () => {
     expect(allNotes(SECTIONS)).toBe(`## ${SECTIONS[0].title}\ngood\n\n## ${SECTIONS[1].title}\ntoo long`)
   })
 
-  it('uploads notes written before there was a database, once the password is given', async () => {
+  it('uploads notes written before there was a database, on the first visit', async () => {
     const server = fakeServer({})
     saveNote(SECTIONS[0].id, 'written earlier')
     history.replaceState(null, '', `#/notes/${SECTIONS[0].id}`)
     render(<App />)
-    await userEvent.type(screen.getByLabelText('Notes password'), 'secret{Enter}')
     expect(await screen.findByText('Saved to the database ✓')).toBeInTheDocument()
     expect(server[SECTIONS[0].id]).toBe('written earlier')
   })
 
   it('saves what you type to the database and shows what is already there', async () => {
     const server = fakeServer({ [SECTIONS[0].id]: 'from my other computer' })
-    localStorage.setItem(TOKEN_KEY, 'secret')
     history.replaceState(null, '', `#/notes/${SECTIONS[0].id}`)
     render(<App />)
     await waitFor(() => expect(box()).toHaveValue('from my other computer'))
@@ -69,9 +67,9 @@ describe('section notes', () => {
   it('refills an emptied database instead of wiping the browser copy', async () => {
     const server = fakeServer({})
     saveNote(SECTIONS[0].id, 'mine')
-    await syncNotes('secret', [SECTIONS[0].id])
+    await syncNotes([SECTIONS[0].id])
     for (const k of Object.keys(server)) delete server[k]
-    await syncNotes('secret', [SECTIONS[0].id])
+    await syncNotes([SECTIONS[0].id])
     expect(loadNote(SECTIONS[0].id)).toBe('mine')
     expect(server[SECTIONS[0].id]).toBe('mine')
   })
@@ -79,7 +77,7 @@ describe('section notes', () => {
   it('keeps both texts when browser and database changed apart', async () => {
     const server = fakeServer({ [SECTIONS[0].id]: 'theirs' })
     saveNote(SECTIONS[0].id, 'mine')
-    await syncNotes('secret', [SECTIONS[0].id])
+    await syncNotes([SECTIONS[0].id])
     expect(server[SECTIONS[0].id]).toBe('theirs\n\nmine')
     expect(loadNote(SECTIONS[0].id)).toBe('theirs\n\nmine')
   })

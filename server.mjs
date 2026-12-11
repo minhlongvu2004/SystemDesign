@@ -1,5 +1,4 @@
 // Serves the built site and stores the owner's notes in Postgres. The site must keep working if the database doesn't.
-import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
@@ -11,7 +10,8 @@ const TYPES = {
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
 }
 const MAX_BODY = 200_000
-const digest = s => createHash('sha256').update(s).digest()
+// the only notes that can be written, so strangers can't fill the database with rows of their own
+export const SECTION_IDS = ['scaling-basics', 'going-further', 'data-and-state', 'reliability']
 
 async function readBody(req) {
   const chunks = []
@@ -25,7 +25,7 @@ async function readBody(req) {
 }
 
 /** store: { all(): Promise<Record<string,string>>, put(section, text): Promise<void> } or null without a database. */
-export function createApp({ store, token, dist }) {
+export function createApp({ store, dist }) {
   const root = resolve(dist)
   const json = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
@@ -33,11 +33,10 @@ export function createApp({ store, token, dist }) {
   }
 
   async function api(req, res, path) {
-    if (!token || !store) return json(res, 503, { error: 'notes storage is not set up' })
-    if (!timingSafeEqual(digest(req.headers.authorization ?? ''), digest(`Bearer ${token}`))) return json(res, 401, { error: 'wrong password' })
+    if (!store) return json(res, 503, { error: 'notes storage is not set up' })
     if (path === '/api/notes' && req.method === 'GET') return json(res, 200, { notes: await store.all() })
     const section = path.match(/^\/api\/notes\/([a-z0-9-]{1,64})$/)?.[1]
-    if (!section || req.method !== 'PUT') return json(res, 404, { error: 'not found' })
+    if (!SECTION_IDS.includes(section) || req.method !== 'PUT') return json(res, 404, { error: 'not found' })
     let text
     try {
       text = JSON.parse(await readBody(req)).text
@@ -111,6 +110,6 @@ export async function pgStore(url) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const url = process.env.DATABASE_URL
   const port = Number(process.env.PORT) || 8080
-  createApp({ store: url ? await pgStore(url) : null, token: process.env.NOTES_TOKEN, dist: fileURLToPath(new URL('./dist', import.meta.url)) })
+  createApp({ store: url ? await pgStore(url) : null, dist: fileURLToPath(new URL('./dist', import.meta.url)) })
     .listen(port, () => console.log(`listening on ${port}, database ${url ? 'configured' : 'missing'}`))
 }

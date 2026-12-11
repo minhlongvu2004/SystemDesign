@@ -3,11 +3,11 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createApp } from '../server.mjs'
+import { createApp, SECTION_IDS } from '../server.mjs'
+import { SECTIONS } from '../src/lessons'
 
 const notes = {}
 const store = { all: async () => notes, put: async (s, t) => { notes[s] = t } }
-const auth = { authorization: 'Bearer secret' }
 let server, base, dir
 
 beforeAll(async () => {
@@ -15,7 +15,7 @@ beforeAll(async () => {
   mkdirSync(join(dir, 'dist'))
   writeFileSync(join(dir, 'dist', 'index.html'), '<title>site</title>')
   writeFileSync(join(dir, 'private.txt'), 'no')
-  server = createApp({ store, token: 'secret', dist: join(dir, 'dist') })
+  server = createApp({ store, dist: join(dir, 'dist') })
   await new Promise(r => server.listen(0, r))
   base = `http://localhost:${server.address().port}`
 })
@@ -30,31 +30,31 @@ describe('server', () => {
     expect((await fetch(`${base}/..%2fprivate.txt`)).status).toBe(404)
   })
 
-  it('refuses notes without the password', async () => {
-    expect((await fetch(`${base}/api/notes`)).status).toBe(401)
-    const put = await fetch(`${base}/api/notes/reliability`, { method: 'PUT', headers: { authorization: 'Bearer nope' }, body: '{"text":"x"}' })
-    expect(put.status).toBe(401)
+  it('accepts notes for the course sections only', async () => {
+    expect(SECTION_IDS).toEqual(SECTIONS.map(s => s.id))
+    const put = await fetch(`${base}/api/notes/made-up`, { method: 'PUT', body: '{"text":"x"}' })
+    expect(put.status).toBe(404)
     expect(notes).toEqual({})
   })
 
   it('saves a note and reads it back', async () => {
-    const put = await fetch(`${base}/api/notes/reliability`, { method: 'PUT', headers: auth, body: JSON.stringify({ text: 'good' }) })
+    const put = await fetch(`${base}/api/notes/reliability`, { method: 'PUT', body: JSON.stringify({ text: 'good' }) })
     expect(put.status).toBe(200)
-    const got = await fetch(`${base}/api/notes`, { headers: auth })
+    const got = await fetch(`${base}/api/notes`)
     expect(got.headers.get('cache-control')).toBe('no-store')
     expect(await got.json()).toEqual({ notes: { reliability: 'good' } })
   })
 
   it('rejects a malformed save', async () => {
-    expect((await fetch(`${base}/api/notes/reliability`, { method: 'PUT', headers: auth, body: 'nope' })).status).toBe(400)
+    expect((await fetch(`${base}/api/notes/reliability`, { method: 'PUT', body: 'nope' })).status).toBe(400)
   })
 
   it('keeps serving the site without a database', async () => {
-    const bare = createApp({ store: null, token: 'secret', dist: join(dir, 'dist') })
+    const bare = createApp({ store: null, dist: join(dir, 'dist') })
     await new Promise(r => bare.listen(0, r))
     const url = `http://localhost:${bare.address().port}`
     expect((await fetch(`${url}/`)).status).toBe(200)
-    expect((await fetch(`${url}/api/notes`, { headers: auth })).status).toBe(503)
+    expect((await fetch(`${url}/api/notes`)).status).toBe(503)
     bare.close()
   })
 })
